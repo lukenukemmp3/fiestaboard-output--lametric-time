@@ -31,6 +31,7 @@ class MockLaMetric:
         #: The visible app widget as (package, widget); a notification on screen hides it.
         self.visible: tuple[str, str] | None = ("com.lametric.clock", "clock1")
         self.mode = "auto"
+        self.api_version = "2.3.1"
         self._next_id = 1
         self._lock = threading.Lock()
         self._server: ThreadingHTTPServer | None = None
@@ -95,6 +96,8 @@ class MockLaMetric:
     # --- the API ---
 
     def route(self, method: str, path: str, body: Any) -> tuple[int, Any]:
+        if method == "GET" and path == "/api/v2":
+            return 200, {"api_version": self.api_version, "endpoints": {}}
         if method == "GET" and path == "/api/v2/device":
             return 200, {
                 "id": "12345",

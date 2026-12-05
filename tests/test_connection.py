@@ -58,12 +58,12 @@ def test_the_connection_check_names_a_missing_app(make_plugin, clock):
 
 
 def test_the_connection_check_names_an_unknown_widget(make_plugin, clock):
-    check = make_plugin(app_push_url="other").check_connection()
-    assert not check.success and "ending in other" in check.message
+    check = make_plugin(app_widget="other").check_connection()
+    assert not check.success and "app other" in check.message
 
 
 def test_the_connection_check_names_a_missing_push_url(make_plugin):
-    assert "push URL" in make_plugin(app_push_url="").check_connection().message
+    assert "No app" in make_plugin(app_widget="").check_connection().message
 
 
 def test_the_connection_check_reports_other_app_errors(make_plugin, clock, monkeypatch):
@@ -71,3 +71,54 @@ def test_the_connection_check_reports_other_app_errors(make_plugin, clock, monke
     monkeypatch.setattr(clock, "route", lambda m, p, b: (500, None) if p.startswith("/api/v2/device/apps/") else original(m, p, b))
     check = make_plugin().check_connection()
     assert not check.success and check.failure == "server_error"
+
+
+def test_find_my_apps_lists_the_diy_apps(make_plugin, clock):
+    from .mock_lametric import APP_WIDGET
+
+    clock.apps["com.lametric.diy.devwidget"].append("ffff0000")
+    outcome = make_plugin().action_find_apps({})
+    assert outcome.status == "ok" and outcome.message == "Found 2 My Data DIY apps."
+    assert [d["app_widget"] for d in outcome.devices] == [APP_WIDGET, "ffff0000"]
+    assert outcome.devices[0]["label"].startswith("My Data DIY 1 · ")
+
+
+def test_find_my_apps_without_a_diy_app(make_plugin, clock):
+    clock.apps.clear()
+    outcome = make_plugin().action_find_apps({})
+    assert outcome.status == "error" and "no My Data DIY app" in outcome.message
+    clock.apps["com.lametric.diy.devwidget"] = []
+    assert make_plugin().action_find_apps({}).status == "error"
+
+
+def test_find_my_apps_explains_a_wrong_key(make_plugin):
+    outcome = make_plugin(api_key="wrong").action_find_apps({})
+    assert outcome.status == "error" and "API key" in outcome.message
+
+
+def test_find_my_apps_explains_an_unreachable_clock():
+    outcome = build({"host": "127.0.0.1", "api_key": "k"}, port=9).action_find_apps({})
+    assert outcome.status == "error" and "connect" in outcome.message
+
+
+def test_the_old_push_url_setting_still_works():
+    from plugins.lametric_time import LaMetricTime
+
+    assert LaMetricTime("b", {"app_push_url": "w1"}).app == ("com.lametric.diy.devwidget", "w1")
+
+
+def test_the_check_names_the_device_api(make_plugin, clock):
+    check = make_plugin().check_connection()
+    assert "Device API 2.3.1." in check.message and check.details["api_version"] == "2.3.1"
+
+
+def test_an_old_api_warns_when_locking(make_plugin, clock):
+    clock.api_version = "2.2.0"
+    assert "needs device API 2.3.1" in make_plugin(lock_to_app=True).check_connection().message
+    assert "needs" not in make_plugin().check_connection().message
+
+
+def test_api_versions_parse():
+    from plugins.lametric_time import api_version
+
+    assert api_version("2.3.1") == (2, 3, 1) and api_version("x") is None and api_version(None) is None

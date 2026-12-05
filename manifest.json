@@ -1,7 +1,7 @@
 {
   "id": "lametric_time",
   "name": "LaMetric TIME",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network, in a My Data DIY app.",
   "author": "lukenukem.mp3",
   "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
@@ -52,11 +52,17 @@
           "secret": true,
           "ui:widget": "password"
         },
-        "app_push_url": {
+        "app_widget": {
           "type": "string",
-          "title": "App push URL",
-          "description": "The push URL from the settings of your My Data DIY app in the LaMetric app (for example http://192.168.1.60:8080/api/v2/widget/update/com.lametric.diy.devwidget/a1b2c3), or just its last part. The clock address above is used, whatever address the URL names.",
-          "minLength": 1
+          "title": "App",
+          "description": "Your My Data DIY app (set to HTTP Push). Use Find my apps, or type its widget ID (the last part of its push URL).",
+          "minLength": 1,
+          "ui:widget": "device-picker",
+          "ui:options": {
+            "action": "find_apps",
+            "value_key": "app_widget",
+            "label_key": "label"
+          }
         },
         "lock_to_app": {
           "type": "boolean",
@@ -81,10 +87,15 @@
       "required": [
         "host",
         "api_key",
-        "app_push_url"
+        "app_widget"
       ]
     },
     "actions": [
+      {
+        "id": "find_apps",
+        "label": "Find my apps",
+        "description": "Lists the My Data DIY apps on the clock. Needs the clock address and API key."
+      },
       {
         "id": "test_connection",
         "label": "Test connection"

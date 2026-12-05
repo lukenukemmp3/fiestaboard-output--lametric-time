@@ -4,7 +4,7 @@
 
 An output plugin for [FiestaBoard](https://fiestaboard.app): shows your FiestaBoard pages on a **LaMetric TIME** over your local network, in a **My Data DIY** app on the clock. FiestaBoard's schedule and calendar decide what the app shows.
 
-> Status: 0.4.0 (beta). Per-preset icons follow.
+> Status: 0.5.0 (beta). Per-preset icons follow.
 
 ## What it shows
 
@@ -17,7 +17,7 @@ The LaMetric's local API does not draw single pixels. A page is sent as text, wh
 
 1. In the LaMetric app, add the **My Data DIY** app to your clock.
 2. In its settings, choose **HTTP Push**. The app shows a push URL.
-3. Copy that URL into the display's **App push URL** (the last part alone is enough).
+3. In the display, press **Find my apps** next to **App** and pick it (or type the last part of the push URL).
 
 ## Install
 
@@ -35,12 +35,12 @@ Use the branch `beta` for the latest changes. Then add a display under **Display
 |---|---|
 | Clock address | IP address of the clock (LaMetric app → device → Wi-Fi). |
 | API key | LaMetric app → Device → Settings → Device API Key. |
-| App push URL | The push URL of your My Data DIY app, or just its last part. |
+| App | Your My Data DIY app: **Find my apps** lists the ones on the clock; or type its widget ID (the last part of its push URL). |
 | Lock to this app | Switches the clock to the app and locks it there (kiosk mode), so it always shows FiestaBoard. Turn kiosk mode off again in the LaMetric app. |
 | Show on change | When not locked: switch to the app whenever its page changes. Off, the app waits for its turn in the rotation. |
 | Display time | Seconds each frame stays on screen (1–10, only for text that does not scroll). Empty: the clock's default. |
 
-**Test connection** checks address, API key, that the device is a LaMetric TIME (a SKY is refused) and that the app is on the clock.
+**Test connection** checks address, API key, that the device is a LaMetric TIME (a SKY is refused) that the app is on the clock, and shows the device API version (kiosk mode needs 2.3.1).
 
 ## What FiestaBoard shows as "currently displayed"
 

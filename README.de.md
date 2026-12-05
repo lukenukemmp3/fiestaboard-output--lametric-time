@@ -4,7 +4,7 @@
 
 Ein Ausgabe-Plugin für [FiestaBoard](https://fiestaboard.app): zeigt deine FiestaBoard-Seiten im lokalen Netz auf einer **LaMetric TIME**, in einer **My Data DIY**-App auf der Uhr. Was die App zeigt, bestimmen FiestaBoards Zeitplan und Kalender.
 
-> Stand: 0.4.0 (Beta). Icons pro Preset folgen.
+> Stand: 0.5.0 (Beta). Icons pro Preset folgen.
 
 ## Was angezeigt wird
 
@@ -17,7 +17,7 @@ Die lokale LaMetric-API kann keine einzelnen Pixel zeichnen. Eine Seite wird als
 
 1. In der LaMetric-App die App **My Data DIY** zur Uhr hinzufügen.
 2. In ihren Einstellungen **HTTP Push** wählen. Die App zeigt dann eine Push-URL an.
-3. Diese URL im Display bei **App push URL** eintragen (der letzte Teil allein reicht).
+3. Im Display neben **App** auf **Find my apps** drücken und sie auswählen (oder den letzten Teil der Push-URL eintippen).
 
 ## Installation
 
@@ -35,12 +35,12 @@ Für den neuesten Stand den Branch `beta` angeben. Danach unter **Displays → A
 |---|---|
 | Clock address | IP-Adresse der Uhr (LaMetric-App → Gerät → WLAN). |
 | API key | LaMetric-App → Gerät → Einstellungen → Device API Key. |
-| App push URL | Die Push-URL deiner My Data DIY-App oder nur ihr letzter Teil. |
+| App | Deine My Data DIY-App: **Find my apps** listet die Apps auf der Uhr; oder die Widget-ID (letzter Teil der Push-URL) eintippen. |
 | Lock to this app | Schaltet die Uhr auf die App und sperrt sie dort (Kiosk-Modus), sodass sie immer FiestaBoard zeigt. Kiosk-Modus in der LaMetric-App wieder ausschalten. |
 | Show on change | Wenn nicht gesperrt: Die Uhr wechselt bei jeder neuen Seite zur App. Aus: Die App wartet, bis sie in der Rotation dran ist. |
 | Display time | Sekunden pro Frame (1–10, nur für Text, der nicht durchläuft). Leer: Standard der Uhr. |
 
-**Test connection** prüft Adresse, API-Key, ob das Gerät eine LaMetric TIME ist (eine SKY wird abgelehnt) und ob die App auf der Uhr ist.
+**Test connection** prüft Adresse, API-Key, ob das Gerät eine LaMetric TIME ist (eine SKY wird abgelehnt) ob die App auf der Uhr ist, und zeigt die Version der Geräte-API (Kiosk-Modus braucht 2.3.1).
 
 ## Was FiestaBoard als „Wird gerade angezeigt“ zeigt
 

@@ -49,7 +49,7 @@ def make_plugin(clock):
     def factory(**config) -> LaMetricTime:
         config.setdefault("host", "127.0.0.1")
         config.setdefault("api_key", API_KEY)
-        config.setdefault("app_push_url", APP_WIDGET)
+        config.setdefault("app_widget", APP_WIDGET)
         plugin = build(config, port=clock.port)
         built.append(plugin)
         return plugin

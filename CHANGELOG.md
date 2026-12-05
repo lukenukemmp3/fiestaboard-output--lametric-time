@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- The "App" setting picks the My Data DIY app with **Find my apps** (or takes the widget ID); old push-URL settings keep working.
+- Test connection shows the device API version and warns when kiosk mode needs a newer one.
+
 ## 0.4.0 — beta
 
 - App only: the "Notification" target, priority and repeats are gone; pages always go to the My Data DIY app.

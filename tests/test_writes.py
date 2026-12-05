@@ -38,7 +38,7 @@ def test_the_push_url_is_read_as_package_and_widget():
 
 
 def test_a_page_is_pushed_to_the_app_and_shown(make_plugin, clock):
-    result = write(make_plugin(app_push_url=PUSH_URL), "TOR 2 1")
+    result = write(make_plugin(app_widget=PUSH_URL), "TOR 2 1")
     assert result.success and result.was_sent
     assert clock.app_frames[APP_WIDGET] == {"frames": [{"text": "TOR 2 1", "index": 0}]}
     assert clock.activated == [APP_WIDGET] and clock.mode == "auto"
@@ -97,7 +97,7 @@ def test_a_failed_switch_does_not_fail_the_push(make_plugin, clock, monkeypatch)
 
 
 def test_bad_settings_fall_back_to_the_defaults():
-    plugin = LaMetricTime("b", {"host": " http://192.0.2.5/ ", "api_key": "k", "app_push_url": "w1", "duration_s": 99})
+    plugin = LaMetricTime("b", {"host": " http://192.0.2.5/ ", "api_key": "k", "app_widget": "w1", "duration_s": 99})
     assert plugin.host == "192.0.2.5" and plugin.duration_ms is None
     assert plugin.show_on_change is True and plugin.lock_to_app is False
     assert plugin.device_key() == "lametric_time:192.0.2.5"
@@ -106,12 +106,12 @@ def test_bad_settings_fall_back_to_the_defaults():
 
 def test_wrong_key_widget_or_url_fails_the_write(make_plugin, clock):
     assert not write(make_plugin(api_key="wrong"), "HI").success
-    assert not write(make_plugin(app_push_url="zzz"), "HI").success
-    assert not write(make_plugin(app_push_url="not a url"), "HI").success
+    assert not write(make_plugin(app_widget="zzz"), "HI").success
+    assert not write(make_plugin(app_widget="not a url"), "HI").success
 
 
 def test_a_missing_clock_fails_the_write():
-    plugin = build({"host": "127.0.0.1", "api_key": "k", "app_push_url": "w1"}, port=9)
+    plugin = build({"host": "127.0.0.1", "api_key": "k", "app_widget": "w1"}, port=9)
     result = write(plugin, "HI")
     assert not result.success and not result.was_sent
 
