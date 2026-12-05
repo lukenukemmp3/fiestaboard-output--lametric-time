@@ -1,0 +1,36 @@
+[
+  {
+    "id": "lametric_time",
+    "label": "LaMetric TIME",
+    "technology": "led_matrix",
+    "family": "lametric",
+    "geometry": {
+      "kind": "pixels",
+      "width": 37,
+      "height": 8
+    },
+    "color": {
+      "kind": "monochrome",
+      "color": "#ffffff",
+      "bitDepth": 1
+    },
+    "charset": "led_3x5",
+    "font": "3x5",
+    "animation": {
+      "delivery": "none",
+      "maxFps": 0,
+      "notes": "The LaMetric TIME has a 37 x 8 matrix (GET /api/v2/device: display width 37, height 8; model \"LM 37X8\" before 2022, \"sa8\" from 2022). Its local API draws no pixels: a page goes to the clock as a notification of text frames, which the clock draws (and scrolls) in its own font, in white. FiestaBoard's grid for the model is one row of 9 characters (3x5 face). There is no frame-by-frame animation: the clock plays its own notification animation.",
+      "sources": [
+        "https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-notifications.html",
+        "https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-state.html",
+        "https://lametric-documentation.readthedocs.io/en/latest/reference-docs/device-authorization.html"
+      ]
+    },
+    "appearance": {
+      "pixelShape": "square",
+      "dotRatio": 0.82,
+      "offColor": "#171717",
+      "substrateColor": "#0a0a0a"
+    }
+  }
+]

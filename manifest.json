@@ -1,0 +1,88 @@
+{
+  "id": "lametric_time",
+  "name": "LaMetric TIME",
+  "version": "0.1.0",
+  "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network.",
+  "author": "lukenukem.mp3",
+  "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
+  "documentation": "README.md",
+  "icon": "clock",
+  "category": "output",
+  "display": {
+    "category": "LED matrices",
+    "manufacturer": "LaMetric",
+    "models": [
+      "TIME"
+    ],
+    "keywords": [
+      "LaMetric",
+      "LaMetric TIME",
+      "pixel clock",
+      "LED matrix"
+    ]
+  },
+  "plugin_type": "output",
+  "fiestaboard_version": ">=10.2.0",
+  "data_files": [
+    "output/device-models.json"
+  ],
+  "output": {
+    "output_api": 1,
+    "device_models": {
+      "$ref": "output/device-models.json"
+    },
+    "delivery": "push",
+    "min_interval_ms": 1000,
+    "read_back": {
+      "supported": false,
+      "cost": "cheap",
+      "suggested_interval_s": 30
+    },
+    "native_transitions": [],
+    "settings_schema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "title": "Clock address",
+          "description": "The LaMetric TIME's IP address on your network (for example 192.168.1.60). You find it in the LaMetric app under the device's Wi-Fi settings.",
+          "minLength": 1
+        },
+        "api_key": {
+          "type": "string",
+          "title": "API key",
+          "description": "The device API key. LaMetric app: Device → Settings → Device API Key.",
+          "minLength": 1,
+          "secret": true,
+          "ui:widget": "password"
+        },
+        "priority": {
+          "type": "string",
+          "title": "Priority",
+          "description": "Info waits for its turn and is not shown while the screensaver is on. Warning interrupts info notifications. Critical interrupts everything and is shown even during the screensaver.",
+          "enum": ["info", "warning", "critical"],
+          "enumNames": ["Info", "Warning", "Critical"],
+          "default": "info"
+        },
+        "cycles": {
+          "type": "integer",
+          "title": "Repeats",
+          "description": "How often the notification plays before it disappears. 0 keeps it on screen until the next page replaces it or you dismiss it on the clock.",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 1
+        }
+      },
+      "required": [
+        "host",
+        "api_key"
+      ]
+    },
+    "actions": [
+      {
+        "id": "test_connection",
+        "label": "Test connection"
+      }
+    ]
+  }
+}
