@@ -1,7 +1,7 @@
 {
   "id": "lametric_time",
   "name": "LaMetric TIME",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network, in a My Data DIY app.",
   "author": "lukenukem.mp3",
   "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
@@ -56,7 +56,6 @@
           "type": "string",
           "title": "App",
           "description": "Your My Data DIY app (set to HTTP Push). Use Find my apps, or type its widget ID (the last part of its push URL).",
-          "minLength": 1,
           "ui:widget": "device-picker",
           "ui:options": {
             "action": "find_apps",
@@ -86,8 +85,7 @@
       },
       "required": [
         "host",
-        "api_key",
-        "app_widget"
+        "api_key"
       ]
     },
     "actions": [

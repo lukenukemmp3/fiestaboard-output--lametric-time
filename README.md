@@ -4,7 +4,7 @@
 
 An output plugin for [FiestaBoard](https://fiestaboard.app): shows your FiestaBoard pages on a **LaMetric TIME** over your local network, in a **My Data DIY** app on the clock. FiestaBoard's schedule and calendar decide what the app shows.
 
-> Status: 0.5.0 (beta). Per-preset icons follow.
+> Status: 0.5.1 (beta). Per-preset icons follow.
 
 ## What it shows
 

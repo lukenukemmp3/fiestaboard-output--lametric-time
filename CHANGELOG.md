@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Find my apps works before an app is chosen (the App setting is no longer required by the form; Test connection still asks for it).
+
 ## 0.5.0
 
 - The "App" setting picks the My Data DIY app with **Find my apps** (or takes the widget ID); old push-URL settings keep working.

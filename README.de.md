@@ -4,7 +4,7 @@
 
 Ein Ausgabe-Plugin für [FiestaBoard](https://fiestaboard.app): zeigt deine FiestaBoard-Seiten im lokalen Netz auf einer **LaMetric TIME**, in einer **My Data DIY**-App auf der Uhr. Was die App zeigt, bestimmen FiestaBoards Zeitplan und Kalender.
 
-> Stand: 0.5.0 (Beta). Icons pro Preset folgen.
+> Stand: 0.5.1 (Beta). Icons pro Preset folgen.
 
 ## Was angezeigt wird
 
