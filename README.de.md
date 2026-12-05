@@ -4,7 +4,7 @@
 
 Ein Ausgabe-Plugin für [FiestaBoard](https://fiestaboard.app): zeigt deine FiestaBoard-Seiten im lokalen Netz auf einer **LaMetric TIME**.
 
-> Stand: 0.1.0 (Beta). Seiten werden als Benachrichtigung („Notification“) gesendet. Das Ziel „App“ und Icons pro Preset folgen.
+> Stand: 0.1.1 (Beta). Seiten werden als Benachrichtigung („Notification“) gesendet. Das Ziel „App“ und Icons pro Preset folgen.
 
 ## Was angezeigt wird
 

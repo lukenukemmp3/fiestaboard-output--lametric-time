@@ -4,7 +4,7 @@
 
 An output plugin for [FiestaBoard](https://fiestaboard.app): shows your FiestaBoard pages on a **LaMetric TIME** over your local network.
 
-> Status: 0.1.0 (beta). Pages are sent as notifications. The "App" target and per-preset icons follow.
+> Status: 0.1.1 (beta). Pages are sent as notifications. The "App" target and per-preset icons follow.
 
 ## What it shows
 

@@ -1,7 +1,7 @@
 {
   "id": "lametric_time",
   "name": "LaMetric TIME",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network.",
   "author": "lukenukem.mp3",
   "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
@@ -10,10 +10,6 @@
   "category": "output",
   "display": {
     "category": "LED matrices",
-    "manufacturer": "LaMetric",
-    "models": [
-      "TIME"
-    ],
     "keywords": [
       "LaMetric",
       "LaMetric TIME",
@@ -60,8 +56,16 @@
           "type": "string",
           "title": "Priority",
           "description": "Info waits for its turn and is not shown while the screensaver is on. Warning interrupts info notifications. Critical interrupts everything and is shown even during the screensaver.",
-          "enum": ["info", "warning", "critical"],
-          "enumNames": ["Info", "Warning", "Critical"],
+          "enum": [
+            "info",
+            "warning",
+            "critical"
+          ],
+          "enumNames": [
+            "Info",
+            "Warning",
+            "Critical"
+          ],
           "default": "info"
         },
         "cycles": {
