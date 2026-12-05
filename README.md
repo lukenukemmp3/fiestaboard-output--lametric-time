@@ -4,7 +4,7 @@
 
 An output plugin for [FiestaBoard](https://fiestaboard.app): shows your FiestaBoard pages on a **LaMetric TIME** over your local network, in a **My Data DIY** app on the clock. FiestaBoard's schedule and calendar decide what the app shows.
 
-> Status: 0.5.1 (beta). Per-preset icons follow.
+> Status: 0.5.2 (beta). Per-preset icons follow.
 
 ## What it shows
 
@@ -36,7 +36,7 @@ Use the branch `beta` for the latest changes. Then add a display under **Display
 | Clock address | IP address of the clock (LaMetric app → device → Wi-Fi). |
 | API key | LaMetric app → Device → Settings → Device API Key. |
 | App | Your My Data DIY app: **Find my apps** lists the ones on the clock; or type its widget ID (the last part of its push URL). |
-| Lock to this app | Switches the clock to the app and locks it there (kiosk mode), so it always shows FiestaBoard. Turn kiosk mode off again in the LaMetric app. |
+| Lock to this app | Locks the clock to the app (kiosk mode): it always shows FiestaBoard, and other notifications are refused. The plugin checks the lock about every 30 seconds and locks again if needed. Switching it off sets the clock back to automatic rotation. |
 | Show on change | When not locked: switch to the app whenever its page changes. Off, the app waits for its turn in the rotation. |
 | Display time | Seconds each frame stays on screen (1–10, only for text that does not scroll). Empty: the clock's default. |
 
@@ -48,14 +48,14 @@ The plugin asks the clock every 30 seconds what it shows:
 
 - the app: the page FiestaBoard sent;
 - a notification: its text;
-- the clock app: the current time; any other app: its name (centred, as on the clock).
+- the clock app: the current time; any other app: the name it has in the LaMetric app (centred, as on the clock).
 
 When the clock shows another app, FiestaBoard marks the board as changed by another app. With **Restore automatically** on, it then sends the page again, which also brings the clock back to the app when **Show on change** or **Lock to this app** is on.
 
 ## Technical notes
 
 - Local API `https://<clock>:4343`, HTTP Basic `dev:<API key>`; the clock's certificate is self-signed and is not verified.
-- Push: `POST /api/v2/widget/update/com.lametric.diy.devwidget/<widget>` with LaMetric's frames JSON. Switch: `PUT /api/v2/device/apps/<package>/widgets/<widget>/activate`. Lock: `PUT /api/v2/device` `{"mode": "kiosk"}` (API 2.3.1).
+- Push: `POST /api/v2/widget/update/com.lametric.diy.devwidget/<widget>` with LaMetric's frames JSON. Switch: `PUT /api/v2/device/apps/<package>/widgets/<widget>/activate`. Lock: `mode: auto` → activate → `PUT /api/v2/device` `{"mode": "kiosk"}` (API 2.3.1); kiosk mode locks whatever app is on screen.
 - Supported models: `LM 37X8` (TIME before 2022) and `sa8` (TIME from 2022).
 
 ## Tests

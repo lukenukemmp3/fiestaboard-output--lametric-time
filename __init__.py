@@ -17,11 +17,15 @@ What the LaMetric documentation settles, and what follows from it:
   (``POST /api/v2/widget/update/com.lametric.diy.devwidget/<widget>``, the
   device API key, LaMetric's frames JSON), so FiestaBoard's schedule decides
   what the app shows.
-- **Lock or switch.** With ``lock_to_app`` the plugin switches the clock to
-  the app (``PUT /api/v2/device/apps/<package>/widgets/<widget>/activate``)
-  and locks it there (``PUT /api/v2/device`` ``{"mode": "kiosk"}``, API
-  2.3.1). Otherwise, with ``show_on_change``, it only switches to the app
-  after each push and the clock rotates on as usual.
+- **Lock or switch.** Kiosk mode (``PUT /api/v2/device`` ``{"mode": "kiosk"}``,
+  API 2.3.1) locks the clock to the app *on screen* and refuses other
+  notifications (HTTP 400; tried on a TIME sa8, firmware 3.2.8). So with
+  ``lock_to_app`` the plugin unlocks (``mode: auto``), switches to the app
+  (``PUT /api/v2/device/apps/<package>/widgets/<widget>/activate``) and locks
+  again, and its device poll (about every 30 s) locks again whenever the
+  clock is not in kiosk mode on the app. With the option off, a clock found
+  locked on the app is set back to ``auto`` once. Without the lock,
+  ``show_on_change`` only switches to the app after each push.
 - **Read-back shows what the clock shows.** ``read_current`` asks the clock
   for a notification on screen (``GET /api/v2/device/notifications/current``)
   and, when there is none, for the visible app (``GET /api/v2/device/apps``,
@@ -70,6 +74,11 @@ from src.plugins import (
     text_to_board_array,
 )
 
+try:
+    from src.plugins import DevicePoll  # noqa: F401  (a core without poll_device never polls)
+except ImportError:  # pragma: no cover
+    DevicePoll = None  # type: ignore[assignment,misc]
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["LaMetricError", "LaMetricTime", "app_label", "frame_texts", "parse_push_url"]
@@ -94,6 +103,7 @@ PUSH_PATH = "/api/v2/widget/update"
 DIY_PACKAGE = "com.lametric.diy.devwidget"
 CLOCK_PACKAGE = "com.lametric.clock"
 KIOSK = "kiosk"
+AUTO = "auto"
 
 #: The package and widget in a My Data DIY app's push URL, or a bare widget id.
 _PUSH_URL = re.compile(r"/widget/update/([A-Za-z0-9._-]+)/([A-Za-z0-9_-]+)/?(?:[?#].*)?$")
@@ -184,6 +194,13 @@ def app_label(package: str) -> str:
     return last.upper()
 
 
+def widget_title(info: Any) -> str:
+    """The name the user gave a widget in the LaMetric app (``settings._title``), or ""."""
+    settings = info.get("settings") if isinstance(info, dict) else None
+    title = settings.get("_title") if isinstance(settings, dict) else None
+    return " ".join(str(title).split()) if title else ""
+
+
 def _token(cell: Any) -> BoardToken:
     """One cell as a board token: a rich cell as is, a 0-71 code projected."""
     return cell if isinstance(cell, BoardToken) else cells_from_codes([[int(cell)]])[0][0]
@@ -230,6 +247,8 @@ class LaMetricTime(OutputPluginBase):
         self.duration_ms = duration * 1000 if valid else None
         #: The clock was switched to the app and locked since the last sign it left.
         self._locked = False
+        #: With the lock off: the poll has looked once for a lock to undo.
+        self._unlock_checked = False
         #: The last frame core sent, as 0-71 codes (what read-back reports
         #: while the clock shows the app).
         self._sent: list[list[int]] | None = None
@@ -303,7 +322,7 @@ class LaMetricTime(OutputPluginBase):
         self._sent = [[int(_token(cell).flap_code) for cell in row] for row in frame]
         if self.lock_to_app:
             if not self._locked:
-                self._locked = self._activate(cancel) and self._kiosk(cancel)
+                self._lock(cancel)
         elif self.show_on_change:
             self._activate(cancel)
         return WriteResult(True, True)
@@ -318,14 +337,57 @@ class LaMetricTime(OutputPluginBase):
             return False
         return True
 
-    def _kiosk(self, cancel: CancelToken | None) -> bool:
-        """Lock the clock to the app on screen (kiosk mode; a setup request)."""
+    def _set_mode(self, mode: str, cancel: CancelToken | None) -> bool:
+        """``PUT /api/v2/device`` ``{"mode": mode}`` (a setup request)."""
         try:
-            self._request("PUT", DEVICE_PATH, json={"mode": KIOSK}, setup=True, cancel=cancel)
+            self._request("PUT", DEVICE_PATH, json={"mode": mode}, setup=True, cancel=cancel)
         except Exception as exc:
-            logger.warning("LaMetric %s: could not lock the clock to the app: %s", self.host, exc)
+            logger.warning("LaMetric %s: could not set mode %s: %s", self.host, mode, exc)
             return False
         return True
+
+    def _lock(self, cancel: CancelToken | None) -> bool:
+        """Unlock, switch to the app, lock: kiosk mode locks whatever is on screen."""
+        self._locked = self._set_mode(AUTO, cancel) and self._activate(cancel) and self._set_mode(KIOSK, cancel)
+        return self._locked
+
+    def _visible(self, apps: Any) -> tuple[str, str, Any] | None:
+        """``(package, widget, info)`` of the widget on screen in a ``GET /api/v2/device/apps`` answer."""
+        visible = None
+        for package, app in apps.items() if isinstance(apps, dict) else ():
+            widgets = app.get("widgets") if isinstance(app, dict) else None
+            for widget, info in widgets.items() if isinstance(widgets, dict) else ():
+                if isinstance(info, dict) and info.get("visible") is True:
+                    visible = (package, str(widget), info)
+        return visible
+
+    def poll_device(self) -> Any:
+        """Core's between-writes look at the clock: keep the lock (or undo ours).
+
+        With ``lock_to_app``: lock again when the clock is not in kiosk mode
+        on the app. Without it: a clock locked on the app was locked by this
+        plugin, so set it back to ``auto`` (once). Never raises; reports
+        nothing to core (the read-back poll says what the clock shows).
+        """
+        if self.app is None or not self.host or (not self.lock_to_app and self._unlock_checked):
+            return None
+        try:
+            mode = (self._request("GET", DEVICE_PATH, setup=True) or {}).get("mode")
+            visible = self._visible(self._request("GET", APPS_PATH, setup=True))
+        except Exception as exc:
+            logger.debug("LaMetric %s: device poll failed: %s", self.host, exc)
+            return None
+        on_app = visible is not None and visible[:2] == self.app
+        if self.lock_to_app:
+            if not (mode == KIOSK and on_app):
+                logger.info("LaMetric %s: locking the clock to the app again", self.host)
+                self._lock(None)
+        else:
+            self._unlock_checked = True
+            if mode == KIOSK and on_app:
+                logger.info("LaMetric %s: lock turned off; back to automatic rotation", self.host)
+                self._set_mode(AUTO, None)
+        return None
 
     def write(self, frame: CellFrame, *, native: Any, cancel: CancelToken) -> WriteResult:
         return self._show(frame, cancel)
@@ -359,21 +421,16 @@ class LaMetricTime(OutputPluginBase):
         except Exception as exc:
             logger.debug("LaMetric %s: read-back failed: %s", self.host, exc)
             return None
-        visible = None
-        for package, app in (apps or {}).items() if isinstance(apps, dict) else ():
-            widgets = app.get("widgets") if isinstance(app, dict) else None
-            for widget, info in (widgets or {}).items() if isinstance(widgets, dict) else ():
-                if isinstance(info, dict) and info.get("visible") is True:
-                    visible = (package, str(widget))
+        visible = self._visible(apps)
         if visible is None:
             return None
-        if visible == self.app:
+        if visible[:2] == self.app:
             return self._sent
         # The clock left the app: lock it again on the next write.
         self._locked = False
         if visible[0] == CLOCK_PACKAGE:
             return self._centred(time.strftime("%H:%M"))
-        return self._centred(app_label(visible[0]))
+        return self._centred(widget_title(visible[2]) or app_label(visible[0]))
 
     # --- probes ---------------------------------------------------------------------------------
 
@@ -397,10 +454,11 @@ class LaMetricTime(OutputPluginBase):
         for widget, info in (widgets or {}).items() if isinstance(widgets, dict) else ():
             index = info.get("index") if isinstance(info, dict) else None
             number = f" {index + 1}" if isinstance(index, int) and not isinstance(index, bool) else ""
+            name = widget_title(info) or f"My Data DIY{number}"
             shown = " (on screen)" if isinstance(info, dict) and info.get("visible") is True else ""
             found.append({
                 "ip": self.host, "port": self.PORT, "app_widget": str(widget),
-                "label": f"My Data DIY{number} · {str(widget)[:8]}…{shown}",
+                "label": f"{name} · {str(widget)[:8]}…{shown}",
             })
         if not found:
             return ActionOutcome(

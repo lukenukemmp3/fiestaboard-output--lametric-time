@@ -104,7 +104,7 @@ class MockLaMetric:
                 "name": "Living room",
                 "serial_number": "SA000000",
                 "os_version": "3.1.4",
-                "mode": "auto",
+                "mode": self.mode,
                 "model": self.model,
                 "display": {"brightness": 67, "type": "mixed", "width": 37, "height": 8},
             }
@@ -115,9 +115,9 @@ class MockLaMetric:
                 nid = list(self.notifications)[-1]
                 return 200, {"id": nid, "type": "external", "priority": "info", "model": self.notifications[nid]["model"]}
         if method == "GET" and path == "/api/v2/device/apps":
-            apps: dict[str, Any] = {"com.lametric.clock": {"widgets": {"clock1": {"index": 0}}}}
+            apps: dict[str, Any] = {"com.lametric.clock": {"widgets": {"clock1": {"index": 0, "settings": {"_title": "Uhr"}}}}}
             for package, widgets in self.apps.items():
-                apps[package] = {"widgets": {w: {"index": i} for i, w in enumerate(widgets)}}
+                apps[package] = {"widgets": {w: {"index": i, "settings": {"_title": f"App {i + 1}"}} for i, w in enumerate(widgets)}}
             if self.visible is not None:
                 package, widget = self.visible
                 apps.setdefault(package, {"widgets": {}})["widgets"].setdefault(widget, {})["visible"] = True
@@ -125,6 +125,8 @@ class MockLaMetric:
                 for info in app["widgets"].values():
                     info.setdefault("visible", False)
             return 200, apps
+        if method == "POST" and path == "/api/v2/device/notifications" and self.mode == "kiosk":
+            return 400, {"errors": [{"message": "Notifications are blocked in kiosk mode"}]}
         if method == "POST" and path == "/api/v2/device/notifications":
             with self._lock:
                 nid = str(self._next_id)
@@ -147,7 +149,10 @@ class MockLaMetric:
             package = path.rsplit("/", 1)[1]
             if package not in self.apps:
                 return 404, {"errors": [{"message": "App not found"}]}
-            widgets = {w: {"index": i, "package": package} for i, w in enumerate(self.apps[package])}
+            widgets = {
+                w: {"index": i, "package": package, "settings": {"_title": f"App {i + 1}"}, "visible": self.visible == (package, w)}
+                for i, w in enumerate(self.apps[package])
+            }
             return 200, {"package": package, "vendor": "me", "version": "1.0.0", "widgets": widgets}
         if method == "PUT" and path == "/api/v2/device":
             self.mode = body["mode"]

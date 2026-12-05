@@ -4,7 +4,7 @@
 
 Ein Ausgabe-Plugin für [FiestaBoard](https://fiestaboard.app): zeigt deine FiestaBoard-Seiten im lokalen Netz auf einer **LaMetric TIME**, in einer **My Data DIY**-App auf der Uhr. Was die App zeigt, bestimmen FiestaBoards Zeitplan und Kalender.
 
-> Stand: 0.5.1 (Beta). Icons pro Preset folgen.
+> Stand: 0.5.2 (Beta). Icons pro Preset folgen.
 
 ## Was angezeigt wird
 
@@ -36,7 +36,7 @@ Für den neuesten Stand den Branch `beta` angeben. Danach unter **Displays → A
 | Clock address | IP-Adresse der Uhr (LaMetric-App → Gerät → WLAN). |
 | API key | LaMetric-App → Gerät → Einstellungen → Device API Key. |
 | App | Deine My Data DIY-App: **Find my apps** listet die Apps auf der Uhr; oder die Widget-ID (letzter Teil der Push-URL) eintippen. |
-| Lock to this app | Schaltet die Uhr auf die App und sperrt sie dort (Kiosk-Modus), sodass sie immer FiestaBoard zeigt. Kiosk-Modus in der LaMetric-App wieder ausschalten. |
+| Lock to this app | Sperrt die Uhr auf die App (Kiosk-Modus): Sie zeigt immer FiestaBoard, fremde Notifications werden abgelehnt. Das Plugin prüft die Sperre etwa alle 30 Sekunden und sperrt bei Bedarf neu. Ausschalten stellt die Uhr wieder auf automatische Rotation. |
 | Show on change | Wenn nicht gesperrt: Die Uhr wechselt bei jeder neuen Seite zur App. Aus: Die App wartet, bis sie in der Rotation dran ist. |
 | Display time | Sekunden pro Frame (1–10, nur für Text, der nicht durchläuft). Leer: Standard der Uhr. |
 
@@ -48,14 +48,14 @@ Das Plugin fragt die Uhr alle 30 Sekunden, was sie zeigt:
 
 - die App: die Seite, die FiestaBoard geschickt hat;
 - eine Notification: ihren Text;
-- die Uhr-App: die aktuelle Uhrzeit; jede andere App: ihren Namen (zentriert wie auf der Uhr).
+- die Uhr-App: die aktuelle Uhrzeit; jede andere App: ihren Namen aus der LaMetric-App (zentriert wie auf der Uhr).
 
 Zeigt die Uhr eine andere App, markiert FiestaBoard das Board als „von einer anderen App geändert“. Ist **Automatisch wiederherstellen** an, schickt FiestaBoard die Seite dann erneut – mit **Show on change** oder **Lock to this app** springt die Uhr damit auch zur App zurück.
 
 ## Technisches
 
 - Lokale API `https://<uhr>:4343`, HTTP Basic `dev:<API-Key>`; das Zertifikat der Uhr ist selbst signiert und wird nicht geprüft.
-- Push: `POST /api/v2/widget/update/com.lametric.diy.devwidget/<widget>` mit LaMetrics Frames-JSON. Wechseln: `PUT /api/v2/device/apps/<package>/widgets/<widget>/activate`. Sperren: `PUT /api/v2/device` `{"mode": "kiosk"}` (API 2.3.1).
+- Push: `POST /api/v2/widget/update/com.lametric.diy.devwidget/<widget>` mit LaMetrics Frames-JSON. Wechseln: `PUT /api/v2/device/apps/<package>/widgets/<widget>/activate`. Sperren: `mode: auto` → aktivieren → `PUT /api/v2/device` `{"mode": "kiosk"}` (API 2.3.1); der Kiosk-Modus sperrt die App, die gerade sichtbar ist.
 - Unterstützte Modelle: `LM 37X8` (TIME vor 2022) und `sa8` (TIME ab 2022).
 
 ## Tests

@@ -80,7 +80,7 @@ def test_find_my_apps_lists_the_diy_apps(make_plugin, clock):
     outcome = make_plugin().action_find_apps({})
     assert outcome.status == "ok" and outcome.message == "Found 2 My Data DIY apps."
     assert [d["app_widget"] for d in outcome.devices] == [APP_WIDGET, "ffff0000"]
-    assert outcome.devices[0]["label"].startswith("My Data DIY 1 · ")
+    assert outcome.devices[0]["label"].startswith("App 1 · ")
 
 
 def test_find_my_apps_without_a_diy_app(make_plugin, clock):

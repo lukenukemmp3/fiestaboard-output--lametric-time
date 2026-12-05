@@ -64,11 +64,18 @@ def test_show_on_change_off_leaves_the_rotation_alone(make_plugin, clock):
     assert clock.activated == [] and clock.mode == "auto"
 
 
-def test_lock_switches_and_locks_once(make_plugin, clock):
+def test_lock_unlocks_switches_and_locks_once(make_plugin, clock):
+    clock.mode = "kiosk"  # locked on another app
     plugin = make_plugin(lock_to_app=True)
     write(plugin, "EINS")
     write(plugin, "ZWEI")
-    assert clock.activated == [APP_WIDGET] and clock.mode == "kiosk"
+    puts = [(p, b) for m, p, b in clock.requests if m == "PUT"]
+    assert puts == [
+        ("/api/v2/device", {"mode": "auto"}),
+        (f"/api/v2/device/apps/{APP_PACKAGE}/widgets/{APP_WIDGET}/activate", None),
+        ("/api/v2/device", {"mode": "kiosk"}),
+    ]
+    assert clock.mode == "kiosk" and clock.visible == (APP_PACKAGE, APP_WIDGET)
 
 
 def test_lock_again_after_the_clock_left_the_app(make_plugin, clock):
@@ -82,11 +89,54 @@ def test_lock_again_after_the_clock_left_the_app(make_plugin, clock):
 
 def test_a_failed_lock_is_tried_again_and_never_fails_the_write(make_plugin, clock, monkeypatch):
     original = clock.route
-    monkeypatch.setattr(clock, "route", lambda m, p, b: (500, None) if p == "/api/v2/device" and m == "PUT" else original(m, p, b))
+    monkeypatch.setattr(
+        clock, "route",
+        lambda m, p, b: (500, None) if p == "/api/v2/device" and m == "PUT" and b == {"mode": "kiosk"} else original(m, p, b),
+    )
     plugin = make_plugin(lock_to_app=True)
     assert write(plugin, "EINS").success
     assert write(plugin, "ZWEI").success
     assert clock.activated == [APP_WIDGET, APP_WIDGET]
+
+
+def test_the_poll_locks_when_the_lock_is_switched_on(make_plugin, clock):
+    plugin = make_plugin(lock_to_app=True)
+    assert plugin.poll_device() is None
+    assert clock.mode == "kiosk" and clock.visible == (APP_PACKAGE, APP_WIDGET)
+    clock.requests.clear()
+    plugin.poll_device()  # locked on the app: nothing to do
+    assert [m for m, _, _ in clock.requests] == ["GET", "GET"]
+
+
+def test_the_poll_locks_again_when_someone_unlocked(make_plugin, clock):
+    plugin = make_plugin(lock_to_app=True)
+    plugin.poll_device()
+    clock.mode = "auto"
+    clock.visible = ("com.lametric.radio", "r1")
+    plugin.poll_device()
+    assert clock.mode == "kiosk" and clock.visible == (APP_PACKAGE, APP_WIDGET)
+
+
+def test_switching_the_lock_off_unlocks_once(make_plugin, clock):
+    clock.mode, clock.visible = "kiosk", (APP_PACKAGE, APP_WIDGET)
+    plugin = make_plugin()
+    plugin.poll_device()
+    assert clock.mode == "auto"
+    clock.mode = "kiosk"  # locked again by hand
+    clock.requests.clear()
+    plugin.poll_device()
+    assert clock.mode == "kiosk" and clock.requests == []
+
+
+def test_a_kiosk_on_another_app_is_left_alone(make_plugin, clock):
+    clock.mode = "kiosk"
+    make_plugin().poll_device()
+    assert clock.mode == "kiosk"
+
+
+def test_the_poll_never_raises(make_plugin, clock):
+    assert make_plugin(lock_to_app=True, api_key="wrong").poll_device() is None
+    assert make_plugin(lock_to_app=True, app_widget="").poll_device() is None
 
 
 def test_a_failed_switch_does_not_fail_the_push(make_plugin, clock, monkeypatch):

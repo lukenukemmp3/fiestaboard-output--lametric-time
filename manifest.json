@@ -1,7 +1,7 @@
 {
   "id": "lametric_time",
   "name": "LaMetric TIME",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network, in a My Data DIY app.",
   "author": "lukenukem.mp3",
   "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
@@ -66,7 +66,7 @@
         "lock_to_app": {
           "type": "boolean",
           "title": "Lock to this app",
-          "description": "Switch the clock to the app and lock it there (the clock's kiosk mode), so it always shows FiestaBoard. Turn kiosk mode off again in the LaMetric app.",
+          "description": "Lock the clock to the app (the clock's kiosk mode): it always shows FiestaBoard and refuses other notifications. Checked about every 30 seconds. Switching this off sets the clock back to automatic rotation.",
           "default": false
         },
         "show_on_change": {

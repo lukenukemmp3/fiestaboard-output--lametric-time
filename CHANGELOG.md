@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- Lock to this app works: unlock → switch → lock (kiosk mode locks the app on screen), checked about every 30 s and locked again when needed; switching the option off sets the clock back to automatic rotation.
+- Find my apps and the preview use the names from the LaMetric app.
+
 ## 0.5.1
 
 - Find my apps works before an app is chosen (the App setting is no longer required by the form; Test connection still asks for it).

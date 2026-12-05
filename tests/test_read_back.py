@@ -25,6 +25,12 @@ def test_another_app_reads_as_its_name(make_plugin, clock):
     assert make_plugin().read_current() == grid("WEATHER".center(9))
 
 
+def test_other_apps_read_as_their_title(make_plugin, clock):
+    clock.apps["com.lametric.diy.devwidget"].append("other")
+    clock.visible = ("com.lametric.diy.devwidget", "other")
+    assert make_plugin().read_current() == grid("APP 2".center(9))
+
+
 def test_app_labels():
     assert app_label("com.lametric.radio") == "RADIO"
     assert app_label("com.lametric.9c9ce9addfcecb125312d6117") == "APP"
