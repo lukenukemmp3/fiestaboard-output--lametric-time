@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 API_KEY = "test-api-key"
+APP_PACKAGE = "com.lametric.1a2b3c"
+APP_TOKEN = "test-app-token"
 
 
 class MockLaMetric:
@@ -22,6 +24,10 @@ class MockLaMetric:
         self.requests: list[tuple[str, str, Any]] = []
         self.notifications: dict[str, Any] = {}
         self.fail_status: int | None = None
+        #: Installed indicator apps: package -> widget ids.
+        self.apps: dict[str, list[str]] = {APP_PACKAGE: ["a1b2c3"]}
+        self.app_frames: dict[str, Any] = {}
+        self.activated: list[str] = []
         self._next_id = 1
         self._lock = threading.Lock()
         self._server: ThreadingHTTPServer | None = None
@@ -49,6 +55,10 @@ class MockLaMetric:
                 body = json.loads(raw) if raw else None
                 with mock._lock:
                     mock.requests.append((method, self.path, body))
+                if self.path.startswith("/api/v1/dev/widget/update/"):
+                    if self.headers.get("X-Access-Token") != APP_TOKEN:
+                        return self._reply(401, {"errors": [{"message": "Invalid token"}]})
+                    return self._reply(*mock.route(method, self.path, body))
                 expected = "Basic " + base64.b64encode(f"dev:{mock.api_key}".encode()).decode()
                 if self.headers.get("Authorization") != expected:
                     return self._reply(401, {"errors": [{"message": "Authorization is required"}]})
@@ -62,6 +72,9 @@ class MockLaMetric:
 
             def do_POST(self) -> None:
                 self._handle("POST")
+
+            def do_PUT(self) -> None:
+                self._handle("PUT")
 
             def do_DELETE(self) -> None:
                 self._handle("DELETE")
@@ -105,12 +118,31 @@ class MockLaMetric:
                 if self.notifications.pop(nid, None) is None:
                     return 404, {"errors": [{"message": "Notification not found"}]}
             return 200, {"success": True}
+        if method == "POST" and path.startswith("/api/v1/dev/widget/update/"):
+            package = path.split("/")[6]
+            if package not in self.apps:
+                return 404, {"errors": [{"message": "App not found"}]}
+            self.app_frames[package] = body
+            return 200, {"success": {"data": body, "path": path}}
+        if method == "GET" and path.startswith("/api/v2/device/apps/"):
+            package = path.rsplit("/", 1)[1]
+            if package not in self.apps:
+                return 404, {"errors": [{"message": "App not found"}]}
+            widgets = {w: {"index": i, "package": package} for i, w in enumerate(self.apps[package])}
+            return 200, {"package": package, "vendor": "me", "version": "1.0.0", "widgets": widgets}
+        if method == "PUT" and path.endswith("/activate"):
+            parts = path.split("/")
+            package, widget = parts[5], parts[7]
+            if widget not in self.apps.get(package, []):
+                return 404, {"errors": [{"message": "Widget not found"}]}
+            self.activated.append(widget)
+            return 200, {"success": {"data": {}, "path": path}}
         return 404, {"errors": [{"message": "Not found"}]}
 
     # --- helpers for tests ---
 
     def posted(self) -> list[Any]:
-        return [body for method, path, body in self.requests if method == "POST"]
+        return [body for method, path, body in self.requests if method == "POST" and "/notifications" in path]
 
     def deleted(self) -> list[str]:
         return [path.rsplit("/", 1)[1] for method, path, _ in self.requests if method == "DELETE"]

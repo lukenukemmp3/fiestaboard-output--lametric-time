@@ -12,9 +12,15 @@ What the LaMetric documentation settles, and what follows from it:
 - **The board is one row of 9 characters.** The device model is the real
   37 x 8 matrix with FiestaBoard's 3x5 face, so core fits every page to
   1 x 9 before the plugin sees it. Each non-empty row becomes one frame.
-- **One page, one notification.** Before a new page is sent, the previous
-  notification this board sent is dismissed (``DELETE``), so pages do not
-  pile up in the clock's queue. A blank page only dismisses.
+- **Two targets.** *Notification* (default): one page, one notification.
+  Before a new page is sent, the previous notification this board sent is
+  dismissed (``DELETE``), so pages do not pile up in the clock's queue; a
+  blank page only dismisses. *App*: the page is pushed to the user's own
+  indicator app (created on developer.lametric.com) through its local push
+  URL (``POST /api/v1/dev/widget/update/<package>/<version>`` with the app's
+  ``X-Access-Token``), so it lives in the clock's rotation. With
+  ``show_on_change`` the clock switches to the app after each push
+  (``PUT /api/v2/device/apps/<package>/widgets/<id>/activate``).
 - **The clock is told apart by ``GET /api/v2/device``.** ``model`` is
   ``"LM 37X8"`` (TIME before 2022) or ``"sa8"`` (TIME from 2022);
   ``"sa5"`` is a LaMetric SKY, which this plugin does not drive.
@@ -33,6 +39,7 @@ never as an exception.
 from __future__ import annotations
 
 import logging
+import re
 import warnings
 from collections.abc import Sequence
 from typing import Any
@@ -66,6 +73,14 @@ API_USER = "dev"
 
 DEVICE_PATH = "/api/v2/device"
 NOTIFICATIONS_PATH = "/api/v2/device/notifications"
+APPS_PATH = "/api/v2/device/apps"
+PUSH_PATH = "/api/v1/dev/widget/update"
+
+TARGETS = ("notification", "app")
+DEFAULT_TARGET = "notification"
+
+#: The package and version in an indicator app's local push URL (or a bare package).
+_PUSH_URL = re.compile(r"(?:/api/v1/dev/widget/update/)?(com\.lametric\.[A-Za-z0-9]+)(?:/(\d+))?/?\s*$")
 
 #: ``model`` values of a LaMetric TIME, and of a SKY (not supported).
 TIME_MODELS = frozenset({"LM 37X8", "sa8"})
@@ -118,6 +133,18 @@ def _error_detail(response: requests.Response) -> str:
     return ""
 
 
+def parse_push_url(raw: Any) -> tuple[str, str] | None:
+    """``(package, version)`` from an app's local push URL, or ``None``.
+
+    Takes the URL as developer.lametric.com shows it, or just the package
+    (``com.lametric.<id>``, version 1).
+    """
+    match = _PUSH_URL.search(str(raw or "").strip())
+    if match is None:
+        return None
+    return match.group(1), match.group(2) or "1"
+
+
 def _token(cell: Any) -> BoardToken:
     """One cell as a board token: a rich cell as is, a 0-71 code projected."""
     return cell if isinstance(cell, BoardToken) else cells_from_codes([[int(cell)]])[0][0]
@@ -161,6 +188,13 @@ class LaMetricTime(OutputPluginBase):
         cycles = self.config.get("cycles")
         valid = isinstance(cycles, int) and not isinstance(cycles, bool) and 0 <= cycles <= MAX_CYCLES
         self.cycles = cycles if valid else DEFAULT_CYCLES
+        target = self.config.get("target")
+        self.target = target if target in TARGETS else DEFAULT_TARGET
+        self.app = parse_push_url(self.config.get("app_push_url"))
+        self.app_token = str(self.config.get("app_access_token") or "").strip()
+        self.show_on_change = self.config.get("show_on_change") is True
+        #: The app's widget id on this clock, for show on change.
+        self._widget_id: str | None = None
         #: The id of the notification this board showed last, to dismiss it.
         self._shown_id: str | None = None
 
@@ -174,7 +208,9 @@ class LaMetricTime(OutputPluginBase):
 
     # --- the device seam -----------------------------------------------------------------------
 
-    def _request(self, method: str, path: str, *, json: Any = None, setup: bool = False, cancel: Any = None) -> Any:
+    def _request(
+        self, method: str, path: str, *, json: Any = None, setup: bool = False, cancel: Any = None, token: str | None = None
+    ) -> Any:
         """One request through ``self.http``; the clock's JSON answer (``None`` for none).
 
         Raises:
@@ -184,9 +220,14 @@ class LaMetricTime(OutputPluginBase):
         """
         if not self.host:
             raise _NoSetting("No clock address configured")
-        if not self.api_key:
+        extra: dict[str, Any] = {}
+        if token is not None:
+            # An indicator app's push: its own access token, no device key.
+            extra["headers"] = {"X-Access-Token": token, "Accept": "application/json", "Cache-Control": "no-cache"}
+        elif not self.api_key:
             raise _NoSetting("No API key configured")
-        extra: dict[str, Any] = {"auth": (API_USER, self.api_key)}
+        else:
+            extra["auth"] = (API_USER, self.api_key)
         if json is not None:
             extra["json"] = json
         if cancel is not None:
@@ -235,7 +276,52 @@ class LaMetricTime(OutputPluginBase):
             return False
         return True
 
+    def app_payload(self, texts: list[str]) -> dict[str, Any]:
+        """The app's frames for *texts*; a blank page is one blank frame."""
+        return {"frames": [{"text": text, "index": i} for i, text in enumerate(texts or [" "])]}
+
+    def _push(self, frame: Sequence[Sequence[Any]], cancel: CancelToken) -> WriteResult:
+        if self.app is None:
+            logger.warning("LaMetric %s: no valid app push URL configured", self.host or "(no address)")
+            return WriteResult(False, False)
+        if not self.app_token:
+            logger.warning("LaMetric %s: no app access token configured", self.host or "(no address)")
+            return WriteResult(False, False)
+        package, version = self.app
+        try:
+            self._request(
+                "POST", f"{PUSH_PATH}/{package}/{version}", json=self.app_payload(frame_texts(frame)),
+                cancel=cancel, token=self.app_token,
+            )
+        except Exception as exc:
+            logger.warning("LaMetric %s: app push failed: %s", self.host or "(no address)", exc)
+            return WriteResult(False, False)
+        if self.show_on_change:
+            self._activate(cancel)
+        return WriteResult(True, True)
+
+    def _app_widget(self, cancel: CancelToken | None = None) -> str | None:
+        """The id of the app's widget on this clock (``None``: not installed or no widget)."""
+        if self._widget_id is None and self.app is not None:
+            body = self._request("GET", f"{APPS_PATH}/{self.app[0]}", setup=True, cancel=cancel)
+            widgets = body.get("widgets") if isinstance(body, dict) else None
+            if isinstance(widgets, dict) and widgets:
+                self._widget_id = str(next(iter(widgets)))
+        return self._widget_id
+
+    def _activate(self, cancel: CancelToken) -> None:
+        """Switch the clock to the app (a setup request: losing it never fails the write)."""
+        try:
+            widget = self._app_widget(cancel)
+            if widget is not None:
+                self._request("PUT", f"{APPS_PATH}/{self.app[0]}/widgets/{widget}/activate", setup=True, cancel=cancel)
+        except Exception as exc:
+            self._widget_id = None
+            logger.debug("LaMetric %s: could not switch to the app: %s", self.host, exc)
+
     def _show(self, frame: Sequence[Sequence[Any]], cancel: CancelToken) -> WriteResult:
+        if self.target == "app":
+            return self._push(frame, cancel)
         texts = frame_texts(frame)
         try:
             dismissed = self._dismiss(cancel)
@@ -291,7 +377,45 @@ class LaMetricTime(OutputPluginBase):
         details = {key: body[key] for key in ("name", "model", "os_version", "mode") if key in body}
         name = f" “{body['name']}”" if body.get("name") else ""
         version = f" (firmware {body['os_version']})" if body.get("os_version") else ""
-        return ConnectionCheck(success=True, message=f"Connected to the LaMetric TIME{name} at {where}{version}.", details=details)
+        message = f"Connected to the LaMetric TIME{name} at {where}{version}."
+        if self.target == "app":
+            app = self._check_app()
+            if app is not None:
+                return app
+            details["app"] = self.app[0]
+            message += f" The app {self.app[0]} is installed."
+        return ConnectionCheck(success=True, message=message, details=details)
+
+    def _check_app(self) -> ConnectionCheck | None:
+        """The failed check for the App target's settings, or ``None`` when the app is there."""
+        if self.app is None:
+            return self._failed(
+                "bad_response", "The app push URL is missing or not a LaMetric push URL.", "no package in the push URL",
+                "Copy the local push URL of your indicator app from developer.lametric.com.",
+            )
+        if not self.app_token:
+            return self._failed(
+                "auth", "No app access token is set.", "no access token",
+                "Copy the access token of your indicator app from developer.lametric.com.",
+            )
+        self._widget_id = None
+        try:
+            widget = self._app_widget()
+        except LaMetricStatusError as exc:
+            if exc.status == 404:
+                return self._failed(
+                    "bad_response", f"The app {self.app[0]} is not installed on the clock.", str(exc),
+                    "Install your indicator app on the clock with the LaMetric app.",
+                )
+            return self._classify(exc)
+        except Exception as exc:
+            return self._classify(exc)
+        if widget is None:
+            return self._failed(
+                "bad_response", f"The app {self.app[0]} has no widget on the clock.", "no widgets",
+                "Add the app to the clock in the LaMetric app.",
+            )
+        return None
 
     def _classify(self, exc: Exception) -> ConnectionCheck:
         where = self.host or "the clock"
