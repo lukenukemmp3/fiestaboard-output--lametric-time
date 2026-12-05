@@ -1,7 +1,7 @@
 {
   "id": "lametric_time",
   "name": "LaMetric TIME",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network, as a notification or as an app in its rotation.",
   "author": "lukenukem.mp3",
   "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
@@ -30,8 +30,8 @@
     "delivery": "push",
     "min_interval_ms": 1000,
     "read_back": {
-      "supported": false,
-      "cost": "cheap",
+      "supported": true,
+      "cost": "network",
       "suggested_interval_s": 30
     },
     "native_transitions": [],

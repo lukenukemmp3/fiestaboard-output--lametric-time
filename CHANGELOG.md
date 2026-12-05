@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 — beta
+
+- Read-back: FiestaBoard's "currently displayed" follows the clock (own page, other notifications' text, the clock app's time, other apps' names).
+
 ## 0.2.1 — beta
 
 - Target "App" now uses a local **My Data DIY** app (HTTP Push, device API key) instead of a developer-portal indicator app; the access-token setting is gone.

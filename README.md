@@ -4,7 +4,7 @@
 
 An output plugin for [FiestaBoard](https://fiestaboard.app): shows your FiestaBoard pages on a **LaMetric TIME** over your local network.
 
-> Status: 0.2.1 (beta). Per-preset icons follow.
+> Status: 0.3.0 (beta). Per-preset icons follow.
 
 ## What it shows
 
@@ -14,6 +14,16 @@ The LaMetric's local API does not draw single pixels. A page is sent as text, wh
 - Colour tiles become spaces. Pixelart cannot be shown.
 - **Notification:** each page pops up on the clock. Each new page dismisses the previous notification of this board; a blank page only dismisses.
 - **App:** the page is the content of a **My Data DIY** app on the clock (set to HTTP Push), which runs in the rotation like any other app.
+
+## What FiestaBoard shows as "currently displayed"
+
+The plugin asks the clock every 30 seconds what it shows:
+
+- this board's notification or app: the page FiestaBoard sent;
+- another notification: its text;
+- the clock app: the current time; any other app: its name (centred, as on the clock).
+
+When the clock shows something else, FiestaBoard marks the board as changed by another app. With **Restore automatically** on, FiestaBoard then sends the page again, which brings a notification back every time. For the "Notification" target, turn **Restore automatically** off.
 
 ## Install
 

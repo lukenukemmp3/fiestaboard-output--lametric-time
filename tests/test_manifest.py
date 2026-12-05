@@ -19,6 +19,7 @@ def test_the_capabilities():
     assert caps.delivery == "push"
     assert caps.animation == "none"
     assert caps.device_models == ("lametric_time",)
+    assert caps.read_back.supported is True
 
 
 def test_the_model_is_the_37_by_8_matrix_with_one_row_of_nine():

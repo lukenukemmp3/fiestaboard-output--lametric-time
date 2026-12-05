@@ -21,6 +21,13 @@ What the LaMetric documentation settles, and what follows from it:
   device API key, LaMetric's frames JSON), so it lives in the clock's
   rotation. With ``show_on_change`` the clock switches to the app after each
   push (``PUT /api/v2/device/apps/<package>/widgets/<widget>/activate``).
+- **Read-back shows what the clock shows.** ``read_current`` asks the clock
+  for the notification on screen (``GET /api/v2/device/notifications/current``)
+  and, when there is none, for the visible app (``GET /api/v2/device/apps``,
+  ``widgets.*.visible``, API 2.3.0). This board's own notification or app
+  reads back as exactly the frame core sent (so it never looks like an
+  outside write); another notification as its text; the clock app as the
+  time; any other app as its name — centred, as the clock centres.
 - **The clock is told apart by ``GET /api/v2/device``.** ``model`` is
   ``"LM 37X8"`` (TIME before 2022) or ``"sa8"`` (TIME from 2022);
   ``"sa5"`` is a LaMetric SKY, which this plugin does not drive.
@@ -40,6 +47,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 import warnings
 from collections.abc import Sequence
 from typing import Any
@@ -56,6 +64,7 @@ from src.plugins import (
     RichCellFrame,
     WriteResult,
     cells_from_codes,
+    text_to_board_array,
 )
 
 logger = logging.getLogger(__name__)
@@ -73,6 +82,7 @@ API_USER = "dev"
 
 DEVICE_PATH = "/api/v2/device"
 NOTIFICATIONS_PATH = "/api/v2/device/notifications"
+CURRENT_NOTIFICATION_PATH = "/api/v2/device/notifications/current"
 APPS_PATH = "/api/v2/device/apps"
 PUSH_PATH = "/api/v2/widget/update"
 DIY_PACKAGE = "com.lametric.diy.devwidget"
@@ -150,6 +160,21 @@ def parse_push_url(raw: Any) -> tuple[str, str] | None:
     return None
 
 
+#: Names for built-in apps whose package does not read well.
+APP_NAMES = {"com.lametric.diy.devwidget": "MY DATA"}
+CLOCK_PACKAGE = "com.lametric.clock"
+
+
+def app_label(package: str) -> str:
+    """A short name for an app on the clock: its package's last part, else "APP"."""
+    if package in APP_NAMES:
+        return APP_NAMES[package]
+    last = package.rsplit(".", 1)[-1]
+    if not last.isalpha() or len(last) > 9:
+        return "APP"
+    return last.upper()
+
+
 def _token(cell: Any) -> BoardToken:
     """One cell as a board token: a rich cell as is, a 0-71 code projected."""
     return cell if isinstance(cell, BoardToken) else cells_from_codes([[int(cell)]])[0][0]
@@ -199,6 +224,9 @@ class LaMetricTime(OutputPluginBase):
         self.show_on_change = self.config.get("show_on_change") is True
         #: The id of the notification this board showed last, to dismiss it.
         self._shown_id: str | None = None
+        #: The last frame core sent, as 0-71 codes (what read-back reports
+        #: while the clock still shows it).
+        self._sent: list[list[int]] | None = None
 
     # --- identity ----------------------------------------------------------------------------
 
@@ -298,8 +326,12 @@ class LaMetricTime(OutputPluginBase):
             logger.debug("LaMetric %s: could not switch to the app: %s", self.host, exc)
 
     def _show(self, frame: Sequence[Sequence[Any]], cancel: CancelToken) -> WriteResult:
-        if self.target == "app":
-            return self._push(frame, cancel)
+        result = self._push(frame, cancel) if self.target == "app" else self._notify(frame, cancel)
+        if result.success:
+            self._sent = [[int(_token(cell).flap_code) for cell in row] for row in frame]
+        return result
+
+    def _notify(self, frame: Sequence[Sequence[Any]], cancel: CancelToken) -> WriteResult:
         texts = frame_texts(frame)
         try:
             dismissed = self._dismiss(cancel)
@@ -321,6 +353,48 @@ class LaMetricTime(OutputPluginBase):
 
     def write_cells(self, cells: RichCellFrame, *, native: Any, cancel: CancelToken) -> WriteResult:
         return self._show(cells, cancel)
+
+    # --- read-back ------------------------------------------------------------------------------
+
+    def _grid(self) -> tuple[int, int]:
+        geometry = getattr(self, "board_geometry", None)
+        if isinstance(geometry, tuple) and len(geometry) == 2:
+            return geometry
+        return 1, 9
+
+    def _centred(self, text: str) -> list[list[int]]:
+        """*text* as the board's grid, centred on the first row like the clock does."""
+        rows, cols = self._grid()
+        line = " ".join(text.split())[:cols].center(cols)
+        return text_to_board_array(line, rows=rows, cols=cols)
+
+    def read_current(self) -> CellFrame | None:
+        """What the clock shows now (see the module notes); ``None`` when it cannot be read."""
+        try:
+            current = self._request("GET", CURRENT_NOTIFICATION_PATH, setup=True)
+            if isinstance(current, dict) and current:
+                if self.target == "notification" and self._shown_id is not None and str(current.get("id")) == self._shown_id:
+                    return self._sent
+                frames = (current.get("model") or {}).get("frames") or []
+                texts = [str(f.get("text") or "") for f in frames if isinstance(f, dict)]
+                return self._centred(next((t for t in texts if t.strip()), ""))
+            apps = self._request("GET", APPS_PATH, setup=True)
+        except Exception as exc:
+            logger.debug("LaMetric %s: read-back failed: %s", self.host, exc)
+            return None
+        visible = None
+        for package, app in (apps or {}).items() if isinstance(apps, dict) else ():
+            widgets = app.get("widgets") if isinstance(app, dict) else None
+            for widget, info in (widgets or {}).items() if isinstance(widgets, dict) else ():
+                if isinstance(info, dict) and info.get("visible") is True:
+                    visible = (package, str(widget))
+        if visible is None:
+            return None
+        if self.target == "app" and visible == self.app:
+            return self._sent
+        if visible[0] == CLOCK_PACKAGE:
+            return self._centred(time.strftime("%H:%M"))
+        return self._centred(app_label(visible[0]))
 
     # --- probes ---------------------------------------------------------------------------------
 

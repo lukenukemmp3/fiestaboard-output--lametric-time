@@ -4,7 +4,7 @@
 
 Ein Ausgabe-Plugin für [FiestaBoard](https://fiestaboard.app): zeigt deine FiestaBoard-Seiten im lokalen Netz auf einer **LaMetric TIME**.
 
-> Stand: 0.2.1 (Beta). Icons pro Preset folgen.
+> Stand: 0.3.0 (Beta). Icons pro Preset folgen.
 
 ## Was angezeigt wird
 
@@ -14,6 +14,16 @@ Die lokale LaMetric-API kann keine einzelnen Pixel zeichnen. Eine Seite wird als
 - Farbkacheln werden zu Leerzeichen. Pixelart kann nicht angezeigt werden.
 - **Notification:** Jede Seite wird auf der Uhr eingeblendet. Eine neue Seite entfernt die vorherige Benachrichtigung dieses Boards; eine leere Seite entfernt nur.
 - **App:** Die Seite ist der Inhalt einer **My Data DIY**-App auf der Uhr (auf HTTP Push gestellt), die wie jede andere App in der Rotation läuft.
+
+## Was FiestaBoard als „Wird gerade angezeigt“ zeigt
+
+Das Plugin fragt die Uhr alle 30 Sekunden, was sie zeigt:
+
+- die Notification oder App dieses Boards: die Seite, die FiestaBoard geschickt hat;
+- eine andere Notification: ihren Text;
+- die Uhr-App: die aktuelle Uhrzeit; jede andere App: ihren Namen (zentriert wie auf der Uhr).
+
+Zeigt die Uhr etwas anderes, markiert FiestaBoard das Board als „von einer anderen App geändert“. Ist **Automatisch wiederherstellen** an, schickt FiestaBoard die Seite dann erneut, beim Ziel „Notification“ also jedes Mal eine neue Meldung. Für „Notification“ deshalb **Automatisch wiederherstellen** ausschalten.
 
 ## Installation
 

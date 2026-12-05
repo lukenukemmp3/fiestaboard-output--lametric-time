@@ -28,6 +28,8 @@ class MockLaMetric:
         self.apps: dict[str, list[str]] = {APP_PACKAGE: [APP_WIDGET]}
         self.app_frames: dict[str, Any] = {}
         self.activated: list[str] = []
+        #: The visible app widget as (package, widget); a notification on screen hides it.
+        self.visible: tuple[str, str] | None = ("com.lametric.clock", "clock1")
         self._next_id = 1
         self._lock = threading.Lock()
         self._server: ThreadingHTTPServer | None = None
@@ -102,6 +104,23 @@ class MockLaMetric:
                 "model": self.model,
                 "display": {"brightness": 67, "type": "mixed", "width": 37, "height": 8},
             }
+        if method == "GET" and path == "/api/v2/device/notifications/current":
+            with self._lock:
+                if not self.notifications:
+                    return 200, {}
+                nid = list(self.notifications)[-1]
+                return 200, {"id": nid, "type": "external", "priority": "info", "model": self.notifications[nid]["model"]}
+        if method == "GET" and path == "/api/v2/device/apps":
+            apps: dict[str, Any] = {"com.lametric.clock": {"widgets": {"clock1": {"index": 0}}}}
+            for package, widgets in self.apps.items():
+                apps[package] = {"widgets": {w: {"index": i} for i, w in enumerate(widgets)}}
+            if self.visible is not None:
+                package, widget = self.visible
+                apps.setdefault(package, {"widgets": {}})["widgets"].setdefault(widget, {})["visible"] = True
+            for app in apps.values():
+                for info in app["widgets"].values():
+                    info.setdefault("visible", False)
+            return 200, apps
         if method == "POST" and path == "/api/v2/device/notifications":
             with self._lock:
                 nid = str(self._next_id)
@@ -132,6 +151,7 @@ class MockLaMetric:
             if widget not in self.apps.get(package, []):
                 return 404, {"errors": [{"message": "Widget not found"}]}
             self.activated.append(widget)
+            self.visible = (package, widget)
             return 200, {"success": {"data": {}, "path": path}}
         return 404, {"errors": [{"message": "Not found"}]}
 
