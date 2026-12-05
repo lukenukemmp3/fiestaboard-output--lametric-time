@@ -7,7 +7,7 @@ from .conftest import build
 
 def test_a_time_connects(make_plugin, clock):
     check = make_plugin().check_connection()
-    assert check.success
+    assert check.success and "app is installed" in check.message
     assert "Living room" in check.message and "3.1.4" in check.message
     assert check.details["model"] == "sa8"
 
@@ -49,3 +49,25 @@ def test_missing_settings_are_named():
 def test_an_unreachable_clock_is_reported():
     check = build({"host": "127.0.0.1", "api_key": "k"}, port=9).check_connection()
     assert not check.success and check.failure == "unreachable"
+
+
+def test_the_connection_check_names_a_missing_app(make_plugin, clock):
+    clock.apps.clear()
+    check = make_plugin().check_connection()
+    assert not check.success and "not installed" in check.message
+
+
+def test_the_connection_check_names_an_unknown_widget(make_plugin, clock):
+    check = make_plugin(app_push_url="other").check_connection()
+    assert not check.success and "ending in other" in check.message
+
+
+def test_the_connection_check_names_a_missing_push_url(make_plugin):
+    assert "push URL" in make_plugin(app_push_url="").check_connection().message
+
+
+def test_the_connection_check_reports_other_app_errors(make_plugin, clock, monkeypatch):
+    original = clock.route
+    monkeypatch.setattr(clock, "route", lambda m, p, b: (500, None) if p.startswith("/api/v2/device/apps/") else original(m, p, b))
+    check = make_plugin().check_connection()
+    assert not check.success and check.failure == "server_error"

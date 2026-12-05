@@ -18,21 +18,15 @@ def test_the_plugin_is_conformant():
     report = OutputConformanceSuite(
         plugin_dir=PLUGIN_DIR,
         factory=make_plugin,
-        config={"host": "192.0.2.10", "api_key": "s3cret-api-key"},
+        config={"host": "192.0.2.10", "api_key": "s3cret-api-key", "app_push_url": "abc123"},
     ).assert_conformant()
     assert all(rule.startswith("sequence") for rule in report.skipped), report.skipped
 
 
-def test_the_app_target_is_conformant():
+def test_the_plugin_is_conformant_when_locked():
     report = OutputConformanceSuite(
         plugin_dir=PLUGIN_DIR,
         factory=make_plugin,
-        config={
-            "host": "192.0.2.10",
-            "api_key": "s3cret-api-key",
-            "target": "app",
-            "app_push_url": "http://192.0.2.10:8080/api/v2/widget/update/com.lametric.diy.devwidget/abc123",
-            "show_on_change": True,
-        },
+        config={"host": "192.0.2.10", "api_key": "s3cret-api-key", "app_push_url": "abc123", "lock_to_app": True},
     ).assert_conformant()
     assert all(rule.startswith("sequence") for rule in report.skipped), report.skipped

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — beta
+
+- App only: the "Notification" target, priority and repeats are gone; pages always go to the My Data DIY app.
+- New "Lock to this app": switch the clock to the app and lock it there (kiosk mode).
+- "Show on change" is on by default.
+- New "Display time" (frame duration, 1–10 s).
+
 ## 0.3.0 — beta
 
 - Read-back: FiestaBoard's "currently displayed" follows the clock (own page, other notifications' text, the clock app's time, other apps' names).

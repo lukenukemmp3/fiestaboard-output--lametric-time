@@ -13,7 +13,7 @@ from plugins.lametric_time import LaMetricTime
 
 from src.plugins.manifest import load_manifest
 
-from .mock_lametric import API_KEY, MockLaMetric
+from .mock_lametric import API_KEY, APP_WIDGET, MockLaMetric
 
 PLUGIN_DIR = Path(__file__).resolve().parent.parent
 MANIFEST, _ERRORS = load_manifest(PLUGIN_DIR / "manifest.json")
@@ -49,6 +49,7 @@ def make_plugin(clock):
     def factory(**config) -> LaMetricTime:
         config.setdefault("host", "127.0.0.1")
         config.setdefault("api_key", API_KEY)
+        config.setdefault("app_push_url", APP_WIDGET)
         plugin = build(config, port=clock.port)
         built.append(plugin)
         return plugin

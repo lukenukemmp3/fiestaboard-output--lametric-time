@@ -30,6 +30,7 @@ class MockLaMetric:
         self.activated: list[str] = []
         #: The visible app widget as (package, widget); a notification on screen hides it.
         self.visible: tuple[str, str] | None = ("com.lametric.clock", "clock1")
+        self.mode = "auto"
         self._next_id = 1
         self._lock = threading.Lock()
         self._server: ThreadingHTTPServer | None = None
@@ -145,6 +146,9 @@ class MockLaMetric:
                 return 404, {"errors": [{"message": "App not found"}]}
             widgets = {w: {"index": i, "package": package} for i, w in enumerate(self.apps[package])}
             return 200, {"package": package, "vendor": "me", "version": "1.0.0", "widgets": widgets}
+        if method == "PUT" and path == "/api/v2/device":
+            self.mode = body["mode"]
+            return 200, {"success": {"data": {"mode": self.mode}, "path": path}}
         if method == "PUT" and path.endswith("/activate"):
             parts = path.split("/")
             package, widget = parts[5], parts[7]
