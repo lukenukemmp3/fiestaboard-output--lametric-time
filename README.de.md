@@ -4,7 +4,7 @@
 
 Ein Ausgabe-Plugin für [FiestaBoard](https://fiestaboard.app): zeigt deine FiestaBoard-Seiten im lokalen Netz auf einer **LaMetric TIME**.
 
-> Stand: 0.2.0 (Beta). Icons pro Preset folgen.
+> Stand: 0.2.1 (Beta). Icons pro Preset folgen.
 
 ## Was angezeigt wird
 
@@ -13,7 +13,7 @@ Die lokale LaMetric-API kann keine einzelnen Pixel zeichnen. Eine Seite wird als
 - Das Board hat **1 Zeile × 9 Zeichen** (FiestaBoards 3×5-Schrift auf der 37 × 8-Matrix). Längerer Text wird von FiestaBoard abgeschnitten.
 - Farbkacheln werden zu Leerzeichen. Pixelart kann nicht angezeigt werden.
 - **Notification:** Jede Seite wird auf der Uhr eingeblendet. Eine neue Seite entfernt die vorherige Benachrichtigung dieses Boards; eine leere Seite entfernt nur.
-- **App:** Die Seite ist der Inhalt deiner eigenen Indicator-App, die wie jede andere App in der Rotation der Uhr läuft.
+- **App:** Die Seite ist der Inhalt einer **My Data DIY**-App auf der Uhr (auf HTTP Push gestellt), die wie jede andere App in der Rotation läuft.
 
 ## Installation
 
@@ -34,20 +34,18 @@ Für den neuesten Stand den Branch `beta` angeben. Danach unter **Displays → A
 | Target | `Notification` oder `App`. |
 | Priority | `Info` wartet, bis es dran ist, und erscheint nicht im Bildschirmschoner. `Warning` unterbricht Info-Meldungen. `Critical` unterbricht alles und erscheint auch im Bildschirmschoner. |
 | Repeats | Nur Notification. Wie oft die Meldung abgespielt wird. `0` lässt sie stehen, bis die nächste Seite kommt oder du sie an der Uhr wegdrückst. |
-| App push URL | Nur App. Die Local-Push-URL deiner Indicator-App (siehe unten). |
-| App access token | Nur App. Der Access-Token deiner Indicator-App. |
+| App push URL | Nur App. Die Push-URL deiner My Data DIY-App (siehe unten) oder nur ihr letzter Teil. |
 | Show on change | Nur App. Die Uhr wechselt bei jeder neuen Seite zur App. |
 
 Auch Priority gilt nur für Notifications.
 
 ## App einrichten (Ziel „App“)
 
-1. Auf [developer.lametric.com](https://developer.lametric.com) anmelden und eine **Indicator app** anlegen.
-2. Einen Text-Frame anlegen (beliebiger Platzhaltertext und Icon) und als Kommunikationsart **Push** wählen.
-3. Als **private** App veröffentlichen und dann mit der LaMetric-App auf der Uhr installieren.
-4. **Local-Push-URL** und **Access-Token** von der App-Seite auf developer.lametric.com in die Display-Einstellungen kopieren.
+1. In der LaMetric-App die App **My Data DIY** zur Uhr hinzufügen.
+2. In ihren Einstellungen **HTTP Push** wählen. Die App zeigt dann eine Push-URL an.
+3. Diese URL bei **App push URL** eintragen und **Target** auf `App` stellen.
 
-**Test connection** prüft dann auch, ob die App auf der Uhr installiert ist.
+Das Plugin schickt die Seite im LaMetric-Frames-Format mit dem Device-API-Key. **Test connection** prüft dann auch, ob die App auf der Uhr ist.
 
 **Test connection** prüft Adresse, API-Key und ob das Gerät eine LaMetric TIME ist (eine LaMetric SKY wird abgelehnt).
 

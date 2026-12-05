@@ -1,7 +1,7 @@
 {
   "id": "lametric_time",
   "name": "LaMetric TIME",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network, as a notification or as an app in its rotation.",
   "author": "lukenukem.mp3",
   "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
@@ -55,7 +55,7 @@
         "target": {
           "type": "string",
           "title": "Target",
-          "description": "Notification: each page pops up on the clock and interrupts what it shows. App: the page is the content of your own indicator app in the clock's rotation.",
+          "description": "Notification: each page pops up on the clock and interrupts what it shows. App: the page is the content of a My Data DIY app (HTTP Push) in the clock's rotation.",
           "enum": [
             "notification",
             "app"
@@ -93,14 +93,7 @@
         "app_push_url": {
           "type": "string",
           "title": "App push URL",
-          "description": "App only. The local push URL of your indicator app from developer.lametric.com (for example https://<ip>:4343/api/v1/dev/widget/update/com.lametric.1a2b3c/1). The clock address above is used, whatever address the URL names."
-        },
-        "app_access_token": {
-          "type": "string",
-          "title": "App access token",
-          "description": "App only. The access token shown with the push URL on developer.lametric.com.",
-          "secret": true,
-          "ui:widget": "password"
+          "description": "App only. The push URL from the settings of your My Data DIY app in the LaMetric app (for example http://192.168.1.60:8080/api/v2/widget/update/com.lametric.diy.devwidget/a1b2c3), or just its last part. The clock address above is used, whatever address the URL names."
         },
         "show_on_change": {
           "type": "boolean",

@@ -13,8 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 API_KEY = "test-api-key"
-APP_PACKAGE = "com.lametric.1a2b3c"
-APP_TOKEN = "test-app-token"
+APP_PACKAGE = "com.lametric.diy.devwidget"
+APP_WIDGET = "a1b2c3d4"
 
 
 class MockLaMetric:
@@ -25,7 +25,7 @@ class MockLaMetric:
         self.notifications: dict[str, Any] = {}
         self.fail_status: int | None = None
         #: Installed indicator apps: package -> widget ids.
-        self.apps: dict[str, list[str]] = {APP_PACKAGE: ["a1b2c3"]}
+        self.apps: dict[str, list[str]] = {APP_PACKAGE: [APP_WIDGET]}
         self.app_frames: dict[str, Any] = {}
         self.activated: list[str] = []
         self._next_id = 1
@@ -55,10 +55,6 @@ class MockLaMetric:
                 body = json.loads(raw) if raw else None
                 with mock._lock:
                     mock.requests.append((method, self.path, body))
-                if self.path.startswith("/api/v1/dev/widget/update/"):
-                    if self.headers.get("X-Access-Token") != APP_TOKEN:
-                        return self._reply(401, {"errors": [{"message": "Invalid token"}]})
-                    return self._reply(*mock.route(method, self.path, body))
                 expected = "Basic " + base64.b64encode(f"dev:{mock.api_key}".encode()).decode()
                 if self.headers.get("Authorization") != expected:
                     return self._reply(401, {"errors": [{"message": "Authorization is required"}]})
@@ -118,11 +114,11 @@ class MockLaMetric:
                 if self.notifications.pop(nid, None) is None:
                     return 404, {"errors": [{"message": "Notification not found"}]}
             return 200, {"success": True}
-        if method == "POST" and path.startswith("/api/v1/dev/widget/update/"):
-            package = path.split("/")[6]
-            if package not in self.apps:
-                return 404, {"errors": [{"message": "App not found"}]}
-            self.app_frames[package] = body
+        if method == "POST" and path.startswith("/api/v2/widget/update/"):
+            package, widget = path.split("/")[5:7]
+            if widget not in self.apps.get(package, []):
+                return 404, {"errors": [{"message": "Widget not found"}]}
+            self.app_frames[widget] = body
             return 200, {"success": {"data": body, "path": path}}
         if method == "GET" and path.startswith("/api/v2/device/apps/"):
             package = path.rsplit("/", 1)[1]

@@ -31,8 +31,7 @@ def test_the_app_target_is_conformant():
             "host": "192.0.2.10",
             "api_key": "s3cret-api-key",
             "target": "app",
-            "app_push_url": "https://192.0.2.10:4343/api/v1/dev/widget/update/com.lametric.abc123/1",
-            "app_access_token": "s3cret-app-token",
+            "app_push_url": "http://192.0.2.10:8080/api/v2/widget/update/com.lametric.diy.devwidget/abc123",
             "show_on_change": True,
         },
     ).assert_conformant()

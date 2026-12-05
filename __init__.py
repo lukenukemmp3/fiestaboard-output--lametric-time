@@ -15,12 +15,12 @@ What the LaMetric documentation settles, and what follows from it:
 - **Two targets.** *Notification* (default): one page, one notification.
   Before a new page is sent, the previous notification this board sent is
   dismissed (``DELETE``), so pages do not pile up in the clock's queue; a
-  blank page only dismisses. *App*: the page is pushed to the user's own
-  indicator app (created on developer.lametric.com) through its local push
-  URL (``POST /api/v1/dev/widget/update/<package>/<version>`` with the app's
-  ``X-Access-Token``), so it lives in the clock's rotation. With
-  ``show_on_change`` the clock switches to the app after each push
-  (``PUT /api/v2/device/apps/<package>/widgets/<id>/activate``).
+  blank page only dismisses. *App*: the page is pushed to a "My Data DIY"
+  app on the clock, set up for HTTP Push in the LaMetric app
+  (``POST /api/v2/widget/update/com.lametric.diy.devwidget/<widget>``, the
+  device API key, LaMetric's frames JSON), so it lives in the clock's
+  rotation. With ``show_on_change`` the clock switches to the app after each
+  push (``PUT /api/v2/device/apps/<package>/widgets/<widget>/activate``).
 - **The clock is told apart by ``GET /api/v2/device``.** ``model`` is
   ``"LM 37X8"`` (TIME before 2022) or ``"sa8"`` (TIME from 2022);
   ``"sa5"`` is a LaMetric SKY, which this plugin does not drive.
@@ -74,13 +74,15 @@ API_USER = "dev"
 DEVICE_PATH = "/api/v2/device"
 NOTIFICATIONS_PATH = "/api/v2/device/notifications"
 APPS_PATH = "/api/v2/device/apps"
-PUSH_PATH = "/api/v1/dev/widget/update"
+PUSH_PATH = "/api/v2/widget/update"
+DIY_PACKAGE = "com.lametric.diy.devwidget"
 
 TARGETS = ("notification", "app")
 DEFAULT_TARGET = "notification"
 
-#: The package and version in an indicator app's local push URL (or a bare package).
-_PUSH_URL = re.compile(r"(?:/api/v1/dev/widget/update/)?(com\.lametric\.[A-Za-z0-9]+)(?:/(\d+))?/?\s*$")
+#: The package and widget in a My Data DIY app's push URL, or a bare widget id.
+_PUSH_URL = re.compile(r"/widget/update/([A-Za-z0-9._-]+)/([A-Za-z0-9_-]+)/?(?:[?#].*)?$")
+_WIDGET_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 
 #: ``model`` values of a LaMetric TIME, and of a SKY (not supported).
 TIME_MODELS = frozenset({"LM 37X8", "sa8"})
@@ -134,15 +136,18 @@ def _error_detail(response: requests.Response) -> str:
 
 
 def parse_push_url(raw: Any) -> tuple[str, str] | None:
-    """``(package, version)`` from an app's local push URL, or ``None``.
+    """``(package, widget)`` from the push URL a My Data DIY app shows, or ``None``.
 
-    Takes the URL as developer.lametric.com shows it, or just the package
-    (``com.lametric.<id>``, version 1).
+    Takes the whole URL (``http://<ip>:8080/api/v2/widget/update/com.lametric.diy.devwidget/<widget>``)
+    or just the widget id (its last part).
     """
-    match = _PUSH_URL.search(str(raw or "").strip())
-    if match is None:
-        return None
-    return match.group(1), match.group(2) or "1"
+    text = str(raw or "").strip()
+    match = _PUSH_URL.search(text)
+    if match is not None:
+        return match.group(1), match.group(2)
+    if _WIDGET_ID.match(text):
+        return DIY_PACKAGE, text
+    return None
 
 
 def _token(cell: Any) -> BoardToken:
@@ -191,10 +196,7 @@ class LaMetricTime(OutputPluginBase):
         target = self.config.get("target")
         self.target = target if target in TARGETS else DEFAULT_TARGET
         self.app = parse_push_url(self.config.get("app_push_url"))
-        self.app_token = str(self.config.get("app_access_token") or "").strip()
         self.show_on_change = self.config.get("show_on_change") is True
-        #: The app's widget id on this clock, for show on change.
-        self._widget_id: str | None = None
         #: The id of the notification this board showed last, to dismiss it.
         self._shown_id: str | None = None
 
@@ -208,9 +210,7 @@ class LaMetricTime(OutputPluginBase):
 
     # --- the device seam -----------------------------------------------------------------------
 
-    def _request(
-        self, method: str, path: str, *, json: Any = None, setup: bool = False, cancel: Any = None, token: str | None = None
-    ) -> Any:
+    def _request(self, method: str, path: str, *, json: Any = None, setup: bool = False, cancel: Any = None) -> Any:
         """One request through ``self.http``; the clock's JSON answer (``None`` for none).
 
         Raises:
@@ -220,14 +220,9 @@ class LaMetricTime(OutputPluginBase):
         """
         if not self.host:
             raise _NoSetting("No clock address configured")
-        extra: dict[str, Any] = {}
-        if token is not None:
-            # An indicator app's push: its own access token, no device key.
-            extra["headers"] = {"X-Access-Token": token, "Accept": "application/json", "Cache-Control": "no-cache"}
-        elif not self.api_key:
+        if not self.api_key:
             raise _NoSetting("No API key configured")
-        else:
-            extra["auth"] = (API_USER, self.api_key)
+        extra: dict[str, Any] = {"auth": (API_USER, self.api_key)}
         if json is not None:
             extra["json"] = json
         if cancel is not None:
@@ -284,15 +279,9 @@ class LaMetricTime(OutputPluginBase):
         if self.app is None:
             logger.warning("LaMetric %s: no valid app push URL configured", self.host or "(no address)")
             return WriteResult(False, False)
-        if not self.app_token:
-            logger.warning("LaMetric %s: no app access token configured", self.host or "(no address)")
-            return WriteResult(False, False)
-        package, version = self.app
+        package, widget = self.app
         try:
-            self._request(
-                "POST", f"{PUSH_PATH}/{package}/{version}", json=self.app_payload(frame_texts(frame)),
-                cancel=cancel, token=self.app_token,
-            )
+            self._request("POST", f"{PUSH_PATH}/{package}/{widget}", json=self.app_payload(frame_texts(frame)), cancel=cancel)
         except Exception as exc:
             logger.warning("LaMetric %s: app push failed: %s", self.host or "(no address)", exc)
             return WriteResult(False, False)
@@ -300,23 +289,12 @@ class LaMetricTime(OutputPluginBase):
             self._activate(cancel)
         return WriteResult(True, True)
 
-    def _app_widget(self, cancel: CancelToken | None = None) -> str | None:
-        """The id of the app's widget on this clock (``None``: not installed or no widget)."""
-        if self._widget_id is None and self.app is not None:
-            body = self._request("GET", f"{APPS_PATH}/{self.app[0]}", setup=True, cancel=cancel)
-            widgets = body.get("widgets") if isinstance(body, dict) else None
-            if isinstance(widgets, dict) and widgets:
-                self._widget_id = str(next(iter(widgets)))
-        return self._widget_id
-
     def _activate(self, cancel: CancelToken) -> None:
         """Switch the clock to the app (a setup request: losing it never fails the write)."""
+        package, widget = self.app
         try:
-            widget = self._app_widget(cancel)
-            if widget is not None:
-                self._request("PUT", f"{APPS_PATH}/{self.app[0]}/widgets/{widget}/activate", setup=True, cancel=cancel)
+            self._request("PUT", f"{APPS_PATH}/{package}/widgets/{widget}/activate", setup=True, cancel=cancel)
         except Exception as exc:
-            self._widget_id = None
             logger.debug("LaMetric %s: could not switch to the app: %s", self.host, exc)
 
     def _show(self, frame: Sequence[Sequence[Any]], cancel: CancelToken) -> WriteResult:
@@ -382,38 +360,34 @@ class LaMetricTime(OutputPluginBase):
             app = self._check_app()
             if app is not None:
                 return app
-            details["app"] = self.app[0]
-            message += f" The app {self.app[0]} is installed."
+            details["app_widget"] = self.app[1]
+            message += " The app is installed."
         return ConnectionCheck(success=True, message=message, details=details)
 
     def _check_app(self) -> ConnectionCheck | None:
         """The failed check for the App target's settings, or ``None`` when the app is there."""
         if self.app is None:
             return self._failed(
-                "bad_response", "The app push URL is missing or not a LaMetric push URL.", "no package in the push URL",
-                "Copy the local push URL of your indicator app from developer.lametric.com.",
+                "bad_response", "The app push URL is missing or not a LaMetric push URL.", "no widget in the push URL",
+                "Copy the push URL from the settings of your My Data DIY app in the LaMetric app.",
             )
-        if not self.app_token:
-            return self._failed(
-                "auth", "No app access token is set.", "no access token",
-                "Copy the access token of your indicator app from developer.lametric.com.",
-            )
-        self._widget_id = None
+        package, widget = self.app
         try:
-            widget = self._app_widget()
+            body = self._request("GET", f"{APPS_PATH}/{package}", setup=True)
         except LaMetricStatusError as exc:
             if exc.status == 404:
                 return self._failed(
-                    "bad_response", f"The app {self.app[0]} is not installed on the clock.", str(exc),
-                    "Install your indicator app on the clock with the LaMetric app.",
+                    "bad_response", "The My Data DIY app is not installed on the clock.", str(exc),
+                    "Add the My Data DIY app to the clock in the LaMetric app and set it to HTTP Push.",
                 )
             return self._classify(exc)
         except Exception as exc:
             return self._classify(exc)
-        if widget is None:
+        widgets = body.get("widgets") if isinstance(body, dict) else None
+        if not isinstance(widgets, dict) or widget not in widgets:
             return self._failed(
-                "bad_response", f"The app {self.app[0]} has no widget on the clock.", "no widgets",
-                "Add the app to the clock in the LaMetric app.",
+                "bad_response", f"The clock has no app with the push URL ending in {widget}.", f"widget {widget!r} not found",
+                "Copy the push URL again from the settings of your My Data DIY app in the LaMetric app.",
             )
         return None
 

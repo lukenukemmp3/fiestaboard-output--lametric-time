@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.2.1 — beta
+
+- Target "App" now uses a local **My Data DIY** app (HTTP Push, device API key) instead of a developer-portal indicator app; the access-token setting is gone.
+
 ## 0.2.0 — beta
 
-- Target setting: "Notification" (as before) or "App" — pages pushed to your own indicator app (local push URL + access token), optional switch to the app on change.
+- Target setting: "Notification" (as before) or "App", optional switch to the app on change.
 - Test connection checks that the app is installed.
 
 ## 0.1.1 — beta
