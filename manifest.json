@@ -1,7 +1,7 @@
 {
   "id": "lametric_time",
   "name": "LaMetric TIME",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Show your FiestaBoard pages on a LaMetric TIME over your local network, in a My Data DIY app.",
   "author": "lukenukem.mp3",
   "repository": "https://github.com/lukenukemmp3/fiestaboard-output--lametric-time",
@@ -81,6 +81,12 @@
           "description": "Seconds each frame stays on screen, 1 to 10. Only for text that does not scroll. Leave empty for the clock's default.",
           "minimum": 1,
           "maximum": 10
+        },
+        "default_icon": {
+          "type": "string",
+          "title": "Default icon",
+          "description": "Optional LaMetric icon next to the text, e.g. i2867, a1234 or 2867 (developer.lametric.com/icons). A preset's own LaMetric icon wins.",
+          "pattern": "^\\s*([iIaA]?\\d+)?\\s*$"
         }
       },
       "required": [

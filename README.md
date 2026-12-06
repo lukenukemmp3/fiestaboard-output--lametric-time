@@ -4,7 +4,7 @@
 
 An output plugin for [FiestaBoard](https://fiestaboard.app): shows your FiestaBoard pages on a **LaMetric TIME** over your local network, in a **My Data DIY** app on the clock. FiestaBoard's schedule and calendar decide what the app shows.
 
-> Status: 0.5.2 (beta). Per-preset icons follow.
+> Status: 0.5.3.
 
 ## What it shows
 
@@ -38,9 +38,14 @@ Use the branch `beta` for the latest changes. Then add a display under **Display
 | App | Your My Data DIY app: **Find my apps** lists the ones on the clock; or type its widget ID (the last part of its push URL). |
 | Lock to this app | Locks the clock to the app (kiosk mode): it always shows FiestaBoard, and other notifications are refused. The plugin checks the lock about every 30 seconds and locks again if needed. Switching it off sets the clock back to automatic rotation. |
 | Show on change | When not locked: switch to the app whenever its page changes. Off, the app waits for its turn in the rotation. |
+| Default icon | Optional LaMetric icon next to the text, e.g. `i2867`, `a1234` (animated) or `2867` ([icon gallery](https://developer.lametric.com/icons)). |
 | Display time | Seconds each frame stays on screen (1–10, only for text that does not scroll). Empty: the clock's default. |
 
 **Test connection** checks address, API key, that the device is a LaMetric TIME (a SKY is refused) that the app is on the clock, and shows the device API version (kiosk mode needs 2.3.1).
+
+## Icons per preset
+
+With [Preset Manager](https://github.com/lukenukemmp3/fiestaboard-plugin--preset-manager) (0.5.2 or newer), a preset for the device **LaMetric TIME** can have its own **LaMetric icon**. When the clock shows that preset, its icon is used; otherwise the display's **Default icon** (or none).
 
 ## What FiestaBoard shows as "currently displayed"
 

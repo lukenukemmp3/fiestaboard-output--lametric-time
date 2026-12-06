@@ -4,7 +4,7 @@
 
 Ein Ausgabe-Plugin für [FiestaBoard](https://fiestaboard.app): zeigt deine FiestaBoard-Seiten im lokalen Netz auf einer **LaMetric TIME**, in einer **My Data DIY**-App auf der Uhr. Was die App zeigt, bestimmen FiestaBoards Zeitplan und Kalender.
 
-> Stand: 0.5.2 (Beta). Icons pro Preset folgen.
+> Stand: 0.5.3.
 
 ## Was angezeigt wird
 
@@ -38,9 +38,14 @@ Für den neuesten Stand den Branch `beta` angeben. Danach unter **Displays → A
 | App | Deine My Data DIY-App: **Find my apps** listet die Apps auf der Uhr; oder die Widget-ID (letzter Teil der Push-URL) eintippen. |
 | Lock to this app | Sperrt die Uhr auf die App (Kiosk-Modus): Sie zeigt immer FiestaBoard, fremde Notifications werden abgelehnt. Das Plugin prüft die Sperre etwa alle 30 Sekunden und sperrt bei Bedarf neu. Ausschalten stellt die Uhr wieder auf automatische Rotation. |
 | Show on change | Wenn nicht gesperrt: Die Uhr wechselt bei jeder neuen Seite zur App. Aus: Die App wartet, bis sie in der Rotation dran ist. |
+| Default icon | Optionales LaMetric-Icon neben dem Text, z. B. `i2867`, `a1234` (animiert) oder `2867` ([Icon-Galerie](https://developer.lametric.com/icons)). |
 | Display time | Sekunden pro Frame (1–10, nur für Text, der nicht durchläuft). Leer: Standard der Uhr. |
 
 **Test connection** prüft Adresse, API-Key, ob das Gerät eine LaMetric TIME ist (eine SKY wird abgelehnt) ob die App auf der Uhr ist, und zeigt die Version der Geräte-API (Kiosk-Modus braucht 2.3.1).
+
+## Icons pro Preset
+
+Mit dem [Preset Manager](https://github.com/lukenukemmp3/fiestaboard-plugin--preset-manager) (ab 0.5.2) kann ein Preset für das Gerät **LaMetric TIME** ein eigenes **LaMetric icon** haben. Zeigt die Uhr dieses Preset, wird sein Icon verwendet, sonst das **Default icon** des Displays (oder keins).
 
 ## Was FiestaBoard als „Wird gerade angezeigt“ zeigt
 

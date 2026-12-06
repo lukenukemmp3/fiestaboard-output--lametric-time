@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- Icons: a Preset Manager preset's LaMetric icon goes with its page; otherwise the new "Default icon" setting.
+
 ## 0.5.2
 
 - Lock to this app works: unlock → switch → lock (kiosk mode locks the app on screen), checked about every 30 s and locked again when needed; switching the option off sets the clock back to automatic rotation.

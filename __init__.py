@@ -26,6 +26,10 @@ What the LaMetric documentation settles, and what follows from it:
   clock is not in kiosk mode on the app. With the option off, a clock found
   locked on the app is set back to ``auto`` once. Without the lock,
   ``show_on_change`` only switches to the app after each push.
+- **Icons.** A frame carries an icon (``"icon": "i2867"``): the preset's
+  LaMetric icon, when the page is the Preset Manager's current LaMetric
+  preset (its ``<data>/preset_manager/state.json``: ``device``
+  ``lametric_time``, same text), else the display's default icon, else none.
 - **Read-back shows what the clock shows.** ``read_current`` asks the clock
   for a notification on screen (``GET /api/v2/device/notifications/current``)
   and, when there is none, for the visible app (``GET /api/v2/device/apps``,
@@ -51,6 +55,7 @@ never as an exception.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -78,6 +83,11 @@ try:
     from src.plugins import DevicePoll  # noqa: F401  (a core without poll_device never polls)
 except ImportError:  # pragma: no cover
     DevicePoll = None  # type: ignore[assignment,misc]
+
+try:
+    from src.paths import get_data_dir
+except ImportError:  # pragma: no cover - a core without it has no Preset Manager data to read
+    get_data_dir = None  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +125,12 @@ SKY_MODELS = frozenset({"sa5"})
 
 #: A frame's ``duration`` (ms) is at most 10 s, and only for text that does not scroll.
 MAX_DURATION_S = 10
+
+#: A LaMetric icon: i<id> (static), a<id> (animated) or the bare id (static).
+_ICON = re.compile(r"^\s*([ia]?)(\d+)\s*$", re.IGNORECASE)
+#: Colour and character markers in the Preset Manager's rendered lines.
+_MARKUP = re.compile(r"\{[a-z0-9]+\}", re.IGNORECASE)
+PRESET_MANAGER = "preset_manager"
 
 #: Names for apps whose package does not read well.
 APP_NAMES = {DIY_PACKAGE: "MY DATA"}
@@ -194,6 +210,32 @@ def app_label(package: str) -> str:
     return last.upper()
 
 
+def lametric_icon(raw: Any) -> str | None:
+    """``"2867"`` / ``"i2867"`` / ``"A12"`` as ``"i2867"`` / ``"i2867"`` / ``"a12"``; anything else ``None``."""
+    match = _ICON.match(str(raw or ""))
+    return f"{(match.group(1) or 'i').lower()}{match.group(2)}" if match else None
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.upper().split())
+
+
+def preset_icon(texts: list[str]) -> str | None:
+    """The icon of the Preset Manager's current LaMetric preset, when *texts* is its page."""
+    if get_data_dir is None:
+        return None
+    try:
+        state = json.loads((get_data_dir() / PRESET_MANAGER / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, dict) or state.get("device") != "lametric_time" or not state.get("icon"):
+        return None
+    lines = [_plain(_MARKUP.sub(" ", str(line))) for line in state.get("lines") or []]
+    if [line for line in lines if line] != [_plain(t) for t in texts]:
+        return None
+    return lametric_icon(state["icon"])
+
+
 def widget_title(info: Any) -> str:
     """The name the user gave a widget in the LaMetric app (``settings._title``), or ""."""
     settings = info.get("settings") if isinstance(info, dict) else None
@@ -245,6 +287,7 @@ class LaMetricTime(OutputPluginBase):
         duration = self.config.get("duration_s")
         valid = isinstance(duration, int) and not isinstance(duration, bool) and 1 <= duration <= MAX_DURATION_S
         self.duration_ms = duration * 1000 if valid else None
+        self.default_icon = lametric_icon(self.config.get("default_icon"))
         #: The clock was switched to the app and locked since the last sign it left.
         self._locked = False
         #: With the lock off: the poll has looked once for a lock to undo.
@@ -300,10 +343,13 @@ class LaMetricTime(OutputPluginBase):
     # --- writes ---------------------------------------------------------------------------------
 
     def app_payload(self, texts: list[str]) -> dict[str, Any]:
-        """The app's frames for *texts*; a blank page is one blank frame."""
+        """The app's frames for *texts* (a blank page is one blank frame), with the icon."""
+        icon = (preset_icon(texts) if texts else None) or self.default_icon
         frames = []
         for i, text in enumerate(texts or [" "]):
             frame: dict[str, Any] = {"text": text, "index": i}
+            if icon is not None:
+                frame["icon"] = icon
             if self.duration_ms is not None:
                 frame["duration"] = self.duration_ms
             frames.append(frame)
